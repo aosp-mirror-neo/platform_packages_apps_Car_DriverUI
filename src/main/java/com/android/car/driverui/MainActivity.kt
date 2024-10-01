@@ -1,0 +1,496 @@
+/*
+ * Copyright 2024 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.car.driverui
+
+import android.app.ActivityManager
+import android.car.Car
+import android.car.CarAppFocusManager
+import android.car.CarOccupantZoneManager.DISPLAY_TYPE_INSTRUMENT_CLUSTER
+import android.car.cluster.navigation.NavigationState.NavigationStateProto
+import android.car.input.CarInputManager
+import android.car.input.CarInputManager.CarInputCaptureCallback
+import android.car.user.CarUserManager
+import android.car.user.CarUserManager.USER_LIFECYCLE_EVENT_TYPE_STARTING
+import android.car.user.CarUserManager.USER_LIFECYCLE_EVENT_TYPE_UNLOCKED
+import android.car.user.UserLifecycleEventFilter
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.ServiceConnection
+import android.hardware.input.InputManager
+import android.os.Bundle
+import android.os.IBinder
+import android.os.UserHandle
+import android.util.Log
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.inputmethod.InputMethodManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import com.android.car.driverui.appcard.AppCardPresenter
+import com.android.car.driverui.appcard.AppCardServiceManager
+import com.android.car.driverui.appcard.AppCardViewModel
+import com.android.car.driverui.figma.cluster.Cluster
+import com.android.car.driverui.figma.common.States
+import com.android.designcompose.DesignComposeCallbacks
+import com.android.designcompose.DesignSettings
+import com.android.designcompose.DesignVariableCollection
+import com.android.designcompose.DesignVariableModeValues
+import com.android.designcompose.common.DesignDocId
+import com.google.protobuf.ByteString
+import io.grpc.ChannelCredentials
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    private lateinit var clusterViewModel: ClusterViewModel
+    private lateinit var dateTimeViewModel: DateTimeViewModel
+    private lateinit var appCardViewModel: AppCardViewModel
+
+    private var heartbeatLiveData: HeartbeatLiveData? = null
+    private var harryClient: HarryClient? = null
+    private var inputMethodManager: InputMethodManager? = null
+    private var doc: Cluster? = null
+    private var currentProxyServerUserId: Int = -1
+    private var userLifeCycleEvent = USER_LIFECYCLE_EVENT_TYPE_STARTING
+    private val userReceiver: UserReceiver = UserReceiver()
+    private var navigationState: MutableState<NavigationStateProto?> = mutableStateOf(null)
+
+    private lateinit var userManager: CarUserManager
+    private lateinit var carInputManager: CarInputManager
+    private lateinit var appFocusManager: CarAppFocusManager
+    private lateinit var inputManager: InputManager
+    private lateinit var appCardPresenter: AppCardPresenter
+    private lateinit var appCardServiceManager: AppCardServiceManager
+
+    private val userConnectionMap: HashMap<Int, UserProxyServiceConnection> = HashMap()
+
+    private val userProxyServiceCallback: IUserProxyServiceCallback =
+        object : IUserProxyServiceCallback.Stub() {
+            override fun onMediaDataUpdated(data: MediaData?) {
+                doc!!.setMediaData(data)
+            }
+
+            override fun onPhoneDataUpdated(data: PhoneData?) {
+                Log.i(TAG, "onPhoneDataUpdated phNumber: ${data?.phoneNumber}")
+                doc!!.setPhoneData(data)
+            }
+        }
+
+    inner class UserProxyServiceConnection(private val userId: Int) : ServiceConnection {
+        var userProxyService: IUserProxyService? = null
+            private set
+
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            Log.i(TAG, "UserProxyServiceConnection: onServiceConnected")
+            userProxyService = IUserProxyService.Stub.asInterface(binder)
+            userProxyService?.registerCallback(userProxyServiceCallback)
+            currentProxyServerUserId = userId
+        }
+
+        override fun onServiceDisconnected(name: ComponentName) {
+            Log.i(TAG, "UserProxyServiceConnection: onServiceDisconnected")
+            userProxyService = null
+            userConnectionMap.remove(userId)
+            if (userId == currentProxyServerUserId) {
+                currentProxyServerUserId = -1
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Show the activity even when the lockscreen is displayed.
+        setShowWhenLocked(true)
+
+        Car.createCar(applicationContext, /* handler= */ null, Car.CAR_WAIT_TIMEOUT_WAIT_FOREVER) {
+            car: Car,
+            ready: Boolean,
+            ->
+            if (!ready) return@createCar
+            userManager = car.getCarManager(CarUserManager::class.java)
+            carInputManager = car.getCarManager(CarInputManager::class.java)
+            appFocusManager = car.getCarManager(CarAppFocusManager::class.java)
+            inputManager = applicationContext.getSystemService(InputManager::class.java)
+            val designDocId = DesignDocId(application.getString(R.string.figma_doc))
+            appCardViewModel = ViewModelProvider(this)[AppCardViewModel::class.java]
+            appCardServiceManager = AppCardServiceManager(application).also { it.bind() }
+            appCardServiceManager.sendAppCardContext(appCardViewModel.appCardContext)
+            appCardPresenter =
+                AppCardPresenter(appCardViewModel, appCardServiceManager, application, designDocId)
+
+            // Setup user specific services etc.
+            setupUser(ActivityManager.getCurrentUser())
+
+            userReceiver.register(this)
+
+            Log.i(TAG, "UserHandle.CURRENT = ${UserHandle.CURRENT}")
+            Log.i(
+                TAG,
+                "UserHandle.getCurrentUser = ${UserHandle.of(ActivityManager.getCurrentUser())}"
+            )
+            val filter =
+                UserLifecycleEventFilter.Builder()
+                    .addUser(UserHandle.of(ActivityManager.getCurrentUser()))
+                    .addEventType(USER_LIFECYCLE_EVENT_TYPE_STARTING)
+                    .addEventType(USER_LIFECYCLE_EVENT_TYPE_UNLOCKED)
+                    .build()
+            userManager.addListener(mainExecutor, filter, mUserLifecycleListener)
+
+            val r =
+                carInputManager.requestInputEventCapture(
+                    DISPLAY_TYPE_INSTRUMENT_CLUSTER,
+                    intArrayOf(CarInputManager.INPUT_TYPE_ALL_INPUTS),
+                    CarInputManager.CAPTURE_REQ_FLAGS_TAKE_ALL_EVENTS_FOR_DISPLAY,
+                    mInputCaptureCallback
+                )
+            if (r != CarInputManager.INPUT_CAPTURE_RESPONSE_SUCCEEDED) {
+                Log.e(TAG, "Failed to capture InputEvent on Cluster: r=$r")
+            }
+
+            inputMethodManager = getSystemService(InputMethodManager::class.java)
+            clusterViewModel = ViewModelProvider(this)[ClusterViewModel::class.java]
+            dateTimeViewModel = ViewModelProvider(this)[DateTimeViewModel::class.java]
+
+            val designComposeCallbacks =
+                DesignComposeCallbacks(
+                    docReadyCallback = { docId ->
+                        Log.i(TAG, "MainClusterActivity Ready!")
+                        heartbeatLiveData?.observe(this) {
+                            lifecycleScope.launch(Dispatchers.IO) { sendHeartbeat() }
+                        }
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            Log.i(TAG, "Switched to doc $docId")
+                            sendDocumentSwitched(docId.id)
+                        }
+                    },
+                    newDocDataCallback = { docId, content ->
+                        content?.let {
+                            Log.i(TAG, "$docId updated. size: ${content.size}")
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                sendDocumentUpdated(docId.id, ByteString.copyFrom(content))
+                            }
+                        }
+                    }
+                )
+
+            doc =
+                Cluster(
+                    application,
+                    appFocusManager,
+                    clusterViewModel,
+                    dateTimeViewModel,
+                    appCardViewModel,
+                    designComposeCallbacks,
+                    designDocId,
+                    createContextAsUser(UserHandle.CURRENT, 0),
+                    appCardPresenter
+                )
+
+            DesignSettings.disableToasts()
+            DesignSettings.enableLiveUpdates(this)
+
+            setContent { MainContent(clusterDoc = doc!!) }
+
+            val harClientType = resources.getInteger(R.integer.har_client_type)
+            Log.d(TAG, "Connecting to HAR. ClientType=$harClientType")
+
+            harryClient =
+                when (harClientType) {
+                    0 ->
+                        HarryGrpcClient(
+                            getString(R.string.har_ip),
+                            resources.getInteger(R.integer.har_port),
+                            getTlsChannelCredentials(),
+                            lifecycleScope
+                        )
+                    1 ->
+                        HarrySocketClient(
+                            getString(R.string.har_ip),
+                            resources.getInteger(R.integer.har_port),
+                            lifecycleScope
+                        )
+                    2 -> HarrySdvRpcClient.create(this, getTlsChannelCredentials(), lifecycleScope)
+                    else -> {
+                        Log.w(TAG, "Unexpected har_client_type=$harClientType.")
+                        null
+                    }
+                }
+            Log.d(TAG, "Harry client is: $harryClient")
+            heartbeatLiveData = HeartbeatLiveData(HEARTBEAT_INTERVAL_MILLIS)
+        }
+    }
+
+    @Composable
+    fun MainContent(clusterDoc: Cluster) {
+        // The variable theme (collection) override to use from Figma
+        val theme = remember { mutableStateOf(States.Theme.MainTheme) }
+        // The Light/Dark mode override
+        val mode = remember { mutableStateOf(States.VariableMode.Dark) }
+
+        // Using System configuration to observe and use system light and dark mode info.
+        mode.value =
+            if (LocalConfiguration.current.isNightModeActive) States.VariableMode.Dark
+            else States.VariableMode.Light
+
+        var themeModeMap =
+            remember(theme.value.themeName, mode.value.name) {
+                hashMapOf(theme.value.themeName to mode.value.name)
+            }
+
+        DesignVariableCollection(theme.value.themeName) {
+            DesignVariableModeValues(themeModeMap) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // Cluster UI
+                    clusterDoc.MainFrame()
+                }
+            }
+        }
+        // Effect launches once, never restarts, and is only terminated with activity.
+        LaunchedEffect(true) {
+            while (true) {
+                // Swap theme every 15 seconds
+                delay(15_000)
+                if (theme.value == States.Theme.CustomTheme) {
+                    theme.value = States.Theme.MainTheme
+                } else {
+                    theme.value = States.Theme.CustomTheme
+                }
+            }
+        }
+        LaunchedEffect(mode.value.name, theme.value.themeName) {
+            Log.d(
+                TAG,
+                "Sending Design token update to harry " +
+                    "Theme: ${theme.value.themeName} Mode: ${mode.value.name} "
+            )
+            harryClient?.designTokenUpdate(theme.value.themeName, mode.value.name)
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        appCardServiceManager.unregisterAppCardOrderListener()
+        doc?.onDestroy()
+        userReceiver.unregister(this)
+        userManager.removeListener(mUserLifecycleListener)
+        // mAppFocusManager?.removeFocusListener(mAppFocusChangedListener)
+        carInputManager.releaseInputEventCapture(DISPLAY_TYPE_INSTRUMENT_CLUSTER)
+        for (key in userConnectionMap.keys) {
+            cleanupUserProxyService(key)
+        }
+        appCardServiceManager.unbind()
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        window.setDecorFitsSystemWindows(false)
+        val controller = window.insetsController
+        if (controller != null) {
+            controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+            controller.systemBarsBehavior =
+                WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    private inner class UserReceiver : BroadcastReceiver() {
+        fun register(context: Context) {
+            val intentFilter = IntentFilter(Intent.ACTION_USER_UNLOCKED)
+            context.registerReceiverForAllUsers(this, intentFilter, null, null)
+        }
+
+        fun unregister(context: Context) {
+            context.unregisterReceiver(this)
+        }
+
+        override fun onReceive(context: Context, intent: Intent) {
+            if (Log.isLoggable(TAG, Log.DEBUG)) {
+                Log.d(TAG, "UserReceiver Broadcast received: $intent")
+            }
+            // UserHandle.USER_NULL is hidden and is set to -10000
+            val userId = intent.getIntExtra("android.intent.extra.user_handle", -10000)
+            setupUser(userId)
+        }
+    }
+
+    /*
+    override fun onKeyEvent(keyEvent: KeyEvent) {
+        Log.i(TAG, "onKeyEvent: $keyEvent")
+        // This is a hack. We use SOURCE_CLASS_POINTER here because this type of input is
+        // associated
+        // with the display. otherwise this event will be ignored in ViewRootImpl because
+        // injecting
+        // KeyEvent w/o activity being focused is useless.
+        keyEvent.source = keyEvent.source or InputDevice.SOURCE_CLASS_POINTER
+        inputMethodManager?.dispatchKeyEventFromInputMethod(currentFocus, keyEvent)
+    }
+
+    override fun onNavigationStateChange(navState: NavigationStateProto) {
+        Log.i(TAG, "onNavigationStateChange")
+        if (navState.destinationsCount > 0) {
+            Log.i(TAG, "onNavigationStateChange.  ${navState.getDestinations(0).address}")
+        }
+    }
+
+    override fun onUserChange(userId: Int) {
+        Log.i(TAG, "onUserChange id: $userId")
+        setupUser(userId)
+    }
+    */
+
+    private fun setupUser(userId: Int) {
+        if (userId != -1 && userId != currentProxyServerUserId) {
+            doc?.setPhoneData(null)
+            doc?.setMediaData(null)
+            cleanupUserProxyService(currentProxyServerUserId)
+            setupUserProxyService(userId)
+            appCardPresenter.updateUserContext(createContextForUser(userId))
+        }
+    }
+
+    private fun setupUserProxyService(userId: Int) {
+        if (userId == -1) {
+            Log.e(TAG, "setupUserProxyService: invalid userId: $userId")
+            return
+        }
+        val userContext: Context = createContextForUser(userId)
+        val proxyServiceIntent = getUserProxyServiceIntent(userContext)
+        val userProxyServiceConnection = UserProxyServiceConnection(userId)
+        if (
+            applicationContext.bindServiceAsUser(
+                proxyServiceIntent,
+                userProxyServiceConnection,
+                Context.BIND_AUTO_CREATE,
+                UserHandle.of(userId)
+            )
+        ) {
+            userConnectionMap[userId] = userProxyServiceConnection
+            // currentProxyServerUserId is updated once the service is connected.
+        } else {
+            Log.e(TAG, "Error binding to UserProxyService as user $userId")
+        }
+    }
+
+    private fun cleanupUserProxyService(userId: Int) {
+        if (userId == -1) {
+            Log.e(TAG, "cleanupUserProxyService: invalid userId: $userId")
+            return
+        }
+        doc?.setPhoneData(null)
+        doc?.setMediaData(null)
+        val connection: UserProxyServiceConnection? = userConnectionMap[currentProxyServerUserId]
+        if (connection != null) {
+            connection.userProxyService?.unregisterCallback(userProxyServiceCallback)
+            try {
+                createContextForUser(userId).unbindService(connection)
+            } catch (e: IllegalArgumentException) {
+                // Ignore - since the service may have not been bound to.
+            }
+        } else {
+            Log.e(TAG, "userConnectionMap has no connection for userId: $userId")
+        }
+    }
+
+    private fun createContextForUser(userId: Int): Context {
+        return createContextAsUser(UserHandle.of(userId), 0)
+    }
+
+    private fun getUserProxyServiceIntent(context: Context): Intent {
+        return Intent(context, UserProxyService::class.java)
+    }
+
+    private fun sendHeartbeat() {
+        harryClient?.heartbeat()
+    }
+
+    private fun sendDocumentSwitched(docId: String) {
+        harryClient?.documentSwitched(docId)
+    }
+
+    private fun sendDocumentUpdated(docId: String, serializedDocument: ByteString) {
+        harryClient?.documentUpdated(docId, serializedDocument)
+    }
+
+    private val mUserLifecycleListener =
+        CarUserManager.UserLifecycleListener { event: CarUserManager.UserLifecycleEvent ->
+            Log.d(TAG, "UserLifecycleListener.onEvent: event=$event")
+            userLifeCycleEvent = event.eventType
+            if (userLifeCycleEvent == USER_LIFECYCLE_EVENT_TYPE_STARTING) {
+                Log.i(TAG, "mUserLifeCycleEvent == USER_LIFECYCLE_EVENT_TYPE_STARTING")
+            } else if (userLifeCycleEvent == USER_LIFECYCLE_EVENT_TYPE_UNLOCKED) {
+                Log.i(TAG, "mUserLifeCycleEvent == USER_LIFECYCLE_EVENT_TYPE_UNLOCKED")
+            }
+        }
+
+    private val mInputCaptureCallback: CarInputCaptureCallback =
+        object : CarInputCaptureCallback {
+            override fun onKeyEvents(
+                targetDisplayType: Int,
+                keyEvents: List<KeyEvent>,
+            ) {
+                Log.d(TAG, "CarInputCaptureCallback.onKeyEvents")
+                keyEvents.forEach { keyEvent: KeyEvent -> onKeyEvent(keyEvent) }
+            }
+        }
+
+    private fun onKeyEvent(keyEvent: KeyEvent) {
+        Log.d(TAG, "onKeyEvent: $keyEvent")
+        if (keyEvent.keyCode == KeyEvent.KEYCODE_MENU) {
+            if (keyEvent.action != KeyEvent.ACTION_DOWN) {
+                return
+            }
+            keyEvent.source = keyEvent.source or InputDevice.SOURCE_CLASS_POINTER
+            inputMethodManager?.dispatchKeyEventFromInputMethod(currentFocus, keyEvent)
+        }
+    }
+
+    private fun getTlsChannelCredentials(): ChannelCredentials? {
+        return null
+
+        // Sample code for creating TLS Channel Credentials from files in assets
+        /*
+        return TlsChannelCredentials.newBuilder()
+            .trustManager(assets.open("ca.cert"))
+            .keyManager(assets.open("client.fullchain"), assets?.open("client.key"))
+            .build()
+         */
+    }
+
+    companion object {
+        const val TAG = "MainClusterActivity"
+        const val HEARTBEAT_INTERVAL_MILLIS = 1000L
+    }
+}

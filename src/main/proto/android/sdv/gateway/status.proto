@@ -1,0 +1,61 @@
+/*
+ * Copyright 2024 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+syntax = "proto3";
+
+package android.sdv.gateway;
+
+option java_multiple_files = true;
+option java_package = "com.android.sdv.gateway";
+
+// Error codes for the SDV Gateway to signify the origin of an error.
+enum SdvGatewayErrorCode {
+  // Error is internal to SDV, and could have been caused by the
+  // Agent running on IVI called to communicate (eg: SDV-SD, SDV-DT,
+  // SDV-RPC) or an error in the SDV service being communicated with.
+  INTERNAL = 0;
+
+  // Error is generated in the libsdvgateway library before/after
+  // it communicates with the SDV service.
+  LIBRARY = 1;
+
+  // Error is generated in libsdvgateway_jni layer, ie: when converting
+  // between Java <-> native bits.
+  JNI = 2;
+}
+
+// Status returned by API calls on the SDV Gateway. May also contain
+// error or return value depending on the API.
+// TODO(b/340519425): In v1, this will be replaced by SDV Public error
+// API and exposed via an AIDL interface.
+message SdvGatewayStatus {
+  // Status signifying if the API call succeeded/failed.
+  bool success = 1;
+
+  // Error code that is set only when |success| is set to false.
+  optional SdvGatewayErrorCode error_code = 2;
+
+  // Error message that maybe set,  but only when |success| is set to
+  // false.
+  optional string error_message = 3;
+
+  // Return value that may be appended to the status.
+  // Note: More return types can be added as needed.
+  oneof return_value {
+    int32 int_32_return_value = 4;
+    string string_return_value = 5;
+  }
+}

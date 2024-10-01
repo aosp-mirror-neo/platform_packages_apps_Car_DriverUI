@@ -1,0 +1,134 @@
+<!--
+ * Copyright 2024 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+  -->
+
+<resources>
+    <string name="app_name">DriverUI</string>
+    <string name="navigation_component_name" translatable="false">com.google.android.apps.maps/com.google.android.apps.gmm.car.embedded.auxiliarymap.EmbeddedClusterActivity</string>
+
+    <!-- Marker used to insert images inside rich-text strings. This string is never shown or spoken
+         to the user. Instead a image would be rendered in its place -->
+    <string name="span_image" translatable="false">[Image]</string>
+
+    <!-- Displayed when the caller name is not set in phone call info -->
+    <string name="phone_caller_name_unknown">Unknown</string>
+    <!-- Temperature - Celsius -->
+    <string name="celsius">C</string>
+    <!-- Temperature - Fahrenheit -->
+    <string name="fahrenheit">F</string>
+
+    <!-- App Cards -->
+    <string name="appcard_app_icon_content_desc">App Icon</string>
+    <string name="appcard_image_content_desc">Image</string>
+
+
+    <string name="label_mph"
+        description="[CHAR_LIMIT=5]"
+        translatable="true">MPH</string>
+    <string name="label_mi"
+        description="[CHAR_LIMIT=5]"
+        translatable="true">MI</string>
+    <string name="label_please_check_tire_pressure"
+        description="[CHAR_LIMIT=40]"
+        translatable="true">Please check tire pressure</string>
+    <string name="label_loading"
+        description="[CHAR_LIMIT=20]"
+        translatable="true">Loading...\u0020</string>
+    <string name="label_no_media_playing"
+        description="[CHAR_LIMIT=25]"
+        translatable="true">No media playing</string>
+    <string name="label_maps"
+        description="[CHAR_LIMIT=10]"
+        translatable="true">maps</string>
+    <string name="label_battery_kw"
+        description="[CHAR_LIMIT=15]"
+        translatable="true">BATTERY kW</string>
+    <string name="label_f_motor_kw"
+        description="[CHAR_LIMIT=15]"
+        translatable="true">F\u002dMOTOR kW</string>
+    <string name="label_r_motor_kw"
+        description="[CHAR_LIMIT=15]"
+        translatable="true">R\u002dMOTOR kW</string>
+    <string name="label_avg"
+        description="[CHAR_LIMIT=5]"
+        translatable="true">AVG</string>
+    <string name="label_wh"
+        description="[CHAR_LIMIT=5]"
+        translatable="true">Wh</string>
+    <string name="label_mi_hr"
+        description="[CHAR_LIMIT=10]"
+        translatable="true">MI/HR</string>
+    <string name="label_volts"
+        description="[CHAR_LIMIT=10]"
+        translatable="true">VOLTS</string>
+    <string name="label_amps"
+        description="[CHAR_LIMIT=10]"
+        translatable="true">AMPS</string>
+    <string name="label_hours_left"
+        description="[CHAR_LIMIT=15]"
+        translatable="true">HOURS LEFT</string>
+    <string name="label_wh_mi"
+        description="[CHAR_LIMIT=10]"
+        translatable="true">WH/MI</string>
+    <string name="label_hi_margot"
+        description="[CHAR_LIMIT=15]"
+        translatable="true">Hi, Margot</string>
+    <string name="label_20_deliveries_today"
+        description="[CHAR_LIMIT=30]"
+        translatable="true">20 deliveries today</string>
+    <string name="label_est_3_hours"
+        description="[CHAR_LIMIT=30]"
+        translatable="true">Est 3 hours</string>
+    <string name="label_rain_at_4_pm"
+        description="[CHAR_LIMIT=20]"
+        translatable="true">Rain at 4 pm</string>
+    <string-array name="label_1_mi_sutter_st"
+        description="[CHAR_LIMIT=25]"
+        translatable="true">
+        <item>1\u0020</item>
+        <item>mi Sutter st</item>
+    </string-array>
+    <string name="label_mi_1"
+        description="[CHAR_LIMIT=5]"
+        translatable="true">mi</string>
+    <string name="label_1_30_pm_eta"
+        description="[CHAR_LIMIT=20]"
+        translatable="true">1:30 PM ETA</string>
+    <string name="label_15_min"
+        description="[CHAR_LIMIT=10]"
+        translatable="true">15 min</string>
+    <string name="label_6_mi"
+        description="[CHAR_LIMIT=10]"
+        translatable="true">6 mi</string>
+    <string name="label_starbucks"
+        description="[CHAR_LIMIT=15]"
+        translatable="true">Starbucks</string>
+    <string name="label_good_morning"
+        description="[CHAR_LIMIT=20]"
+        translatable="true">Good\u2028Morning</string>
+    <string name="label_windshield_wiper_fluid_low"
+        description="[CHAR_LIMIT=40]"
+        translatable="true">Windshield wiper fluid low</string>
+    <string name="desc_notification_text"
+        description="[CHAR_LIMIT=NONE]"
+        translatable="true">High voltage system alert! Pull over ASAP!</string>
+    <string name="label_autopilot_engaged"
+        description="[CHAR_LIMIT=30]"
+        translatable="true">Autopilot engaged</string>
+    <string name="label_parked"
+        description="[CHAR_LIMIT=10]"
+        translatable="true">PARKED</string>
+
+</resources>
