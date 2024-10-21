@@ -22,6 +22,8 @@ apply(plugin = "com.android.designcompose")
 plugins {
     kotlin("android")
     id("com.android.application")
+    id("aaosApps.buildLogic")
+
     alias(libs.plugins.ksp)
     alias(libs.plugins.designcompose)
     alias(libs.plugins.protobuf)
@@ -52,7 +54,6 @@ var applicationID = "com.android.car.driverui"
 @Suppress("UnstableApiUsage")
 android {
     namespace = applicationID
-    compileSdk = project.extra["aaosLatestSDK"].toString().toInt()
 
     defaultConfig {
         applicationId = applicationID
