@@ -29,6 +29,7 @@ import com.android.car.appcard.host.AppCardHost
 import com.android.car.appcard.host.AppCardListener
 import com.android.car.appcard.host.ApplicationIdentifier
 import com.android.car.driverui.R
+import kotlin.math.min
 
 /**
  * Registers as an [AppCardListener] so that all views interacting with app cards get a single
@@ -44,6 +45,8 @@ class AppCardViewModel(application: Application) :
         application.resources.getInteger(R.integer.app_card_button_image_size_px)
     private val headerImageSize =
         application.resources.getInteger(R.integer.app_card_header_image_size_px)
+    private var offset = 0
+
     val appCardContext =
         AppCardContext(
             application.resources.getInteger(R.integer.app_card_api_level),
@@ -56,6 +59,7 @@ class AppCardViewModel(application: Application) :
             application.resources.getInteger(R.integer.app_card_min_buttons)
         )
     private val keysIndex = mutableStateMapOf<String, Int>()
+    private val availableCardIds = mutableListOf<String>()
 
     val appCards = mutableStateListOf<AppCardContainerState>()
 
@@ -185,7 +189,24 @@ class AppCardViewModel(application: Application) :
     }
 
     override fun update(appCardIds: List<String>) {
+        updateAvailableAppCardIds(appCardIds)
+        updateAppCards(getAppCardList())
+    }
+
+    private fun updateAvailableAppCardIds(appCardIds: List<String>) {
+        synchronized(lock = availableCardIds) {
+            offset = 0
+            availableCardIds.clear()
+            availableCardIds.addAll(appCardIds)
+        }
+    }
+
+    private fun updateAppCards(appCardIds: List<String>) {
         synchronized(lock = keysIndex) {
+            logIfDebuggable("updateAppCards, visible cards: ${appCardIds.joinToString()}")
+            logIfDebuggable("updateAppCards, available cards: ${availableCardIds.joinToString()}")
+            logIfDebuggable("updateAppCards, offset: $offset")
+
             val newAppCards = mutableListOf<AppCardContainerState>()
             appCardIds.forEach { id ->
                 getAppcardIdentifier(id)?.let {
@@ -204,7 +225,29 @@ class AppCardViewModel(application: Application) :
         }
     }
 
+    fun shiftAppCards() {
+        updateOffset()
+        updateAppCards(getAppCardList())
+    }
+
+    private fun updateOffset() {
+        offset++
+        offset %= availableCardIds.size
+    }
+
+    private fun getAppCardList(): List<String> {
+        synchronized(lock = availableCardIds) {
+            val visibleCardCount = min(MAX_DISPLAYED_CARDS, availableCardIds.size)
+            val shiftedCardList =
+                availableCardIds.subList(offset, availableCardIds.size) +
+                    availableCardIds.subList(0, offset)
+            val visibleCardList = shiftedCardList.subList(0, visibleCardCount)
+            return visibleCardList
+        }
+    }
+
     companion object {
+        private const val MAX_DISPLAYED_CARDS = 3
         private const val TAG = "AppCardViewModel"
         private const val KEY_DELIMITER = " : "
     }

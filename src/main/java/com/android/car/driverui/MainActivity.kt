@@ -45,16 +45,19 @@ import android.view.WindowInsetsController
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.intl.Locale
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.android.car.driverui.appcard.AppCardPresenter
@@ -63,14 +66,16 @@ import com.android.car.driverui.appcard.AppCardViewModel
 import com.android.car.driverui.figma.cluster.Cluster
 import com.android.car.driverui.figma.common.States
 import com.android.designcompose.DesignComposeCallbacks
+import com.android.designcompose.DesignDocSettings
 import com.android.designcompose.DesignSettings
 import com.android.designcompose.DesignVariableCollection
 import com.android.designcompose.DesignVariableModeValues
+import com.android.designcompose.LocalDesignDocSettings
 import com.android.designcompose.common.DesignDocId
+import com.android.designcompose.squoosh.SmartAnimateTransition
 import com.google.protobuf.ByteString
 import io.grpc.ChannelCredentials
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -86,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private var userLifeCycleEvent = USER_LIFECYCLE_EVENT_TYPE_STARTING
     private val userReceiver: UserReceiver = UserReceiver()
     private var navigationState: MutableState<NavigationStateProto?> = mutableStateOf(null)
+    private var encodeDataInPixels = false
 
     private lateinit var userManager: CarUserManager
     private lateinit var carInputManager: CarInputManager
@@ -93,6 +99,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var inputManager: InputManager
     private lateinit var appCardPresenter: AppCardPresenter
     private lateinit var appCardServiceManager: AppCardServiceManager
+
+    private val themeMutableState = mutableStateOf<States.Theme>(States.Theme.MainTheme)
 
     private val userConnectionMap: HashMap<Int, UserProxyServiceConnection> = HashMap()
 
@@ -135,9 +143,11 @@ class MainActivity : ComponentActivity() {
         // Show the activity even when the lockscreen is displayed.
         setShowWhenLocked(true)
 
+        encodeDataInPixels = resources.getBoolean(R.bool.encode_data_in_pixels)
+
         Car.createCar(applicationContext, /* handler= */ null, Car.CAR_WAIT_TIMEOUT_WAIT_FOREVER) {
-            car: Car,
-            ready: Boolean,
+                car: Car,
+                ready: Boolean,
             ->
             if (!ready) return@createCar
             userManager = car.getCarManager(CarUserManager::class.java)
@@ -152,18 +162,17 @@ class MainActivity : ComponentActivity() {
                 AppCardPresenter(appCardViewModel, appCardServiceManager, application, designDocId)
 
             // Setup user specific services etc.
-            setupUser(ActivityManager.getCurrentUser())
+            val currentUser = ActivityManager.getCurrentUser()
+
+            setupUser(currentUser)
 
             userReceiver.register(this)
 
             Log.i(TAG, "UserHandle.CURRENT = ${UserHandle.CURRENT}")
-            Log.i(
-                TAG,
-                "UserHandle.getCurrentUser = ${UserHandle.of(ActivityManager.getCurrentUser())}"
-            )
+            Log.i(TAG, "UserHandle.getCurrentUser = ${UserHandle.of(currentUser)}")
             val filter =
                 UserLifecycleEventFilter.Builder()
-                    .addUser(UserHandle.of(ActivityManager.getCurrentUser()))
+                    .addUser(UserHandle.of(currentUser))
                     .addEventType(USER_LIFECYCLE_EVENT_TYPE_STARTING)
                     .addEventType(USER_LIFECYCLE_EVENT_TYPE_UNLOCKED)
                     .build()
@@ -189,7 +198,12 @@ class MainActivity : ComponentActivity() {
                     docReadyCallback = { docId ->
                         Log.i(TAG, "MainClusterActivity Ready!")
                         heartbeatLiveData?.observe(this) {
-                            lifecycleScope.launch(Dispatchers.IO) { sendHeartbeat() }
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                sendHeartbeat()
+                                if (encodeDataInPixels) {
+                                    setPixelEncodedData()
+                                }
+                            }
                         }
                         lifecycleScope.launch(Dispatchers.IO) {
                             Log.i(TAG, "Switched to doc $docId")
@@ -216,11 +230,16 @@ class MainActivity : ComponentActivity() {
                     designComposeCallbacks,
                     designDocId,
                     createContextAsUser(UserHandle.CURRENT, 0),
-                    appCardPresenter
+                    appCardPresenter,
+                    encodeDataInPixels,
                 )
 
             DesignSettings.disableToasts()
             DesignSettings.enableLiveUpdates(this)
+
+            // This requires Design Compose Update, so should be included this
+            // after the update to 0.31 bug: b/372656313
+            // DesignSettings.setRawResourceId(R.raw.design_dcf)
 
             setContent { MainContent(clusterDoc = doc!!) }
 
@@ -256,9 +275,17 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun MainContent(clusterDoc: Cluster) {
         // The variable theme (collection) override to use from Figma
-        val theme = remember { mutableStateOf(States.Theme.MainTheme) }
+        val theme = remember { themeMutableState }
         // The Light/Dark mode override
         val mode = remember { mutableStateOf(States.VariableMode.Dark) }
+        // Currently selected locale.
+        val locale = remember { mutableStateOf(Locale.current.toLanguageTag()) }
+        // Transition animation easing curve
+        val animationEasingCurve = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
+        // Animation duration in milliseconds
+        val animationDuration = 1000
+        // Animation delay in milliseconds
+        val animationDelay = 500
 
         // Using System configuration to observe and use system light and dark mode info.
         mode.value =
@@ -270,33 +297,41 @@ class MainActivity : ComponentActivity() {
                 hashMapOf(theme.value.themeName to mode.value.name)
             }
 
-        DesignVariableCollection(theme.value.themeName) {
-            DesignVariableModeValues(themeModeMap) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    // Cluster UI
-                    clusterDoc.MainFrame()
-                }
-            }
-        }
-        // Effect launches once, never restarts, and is only terminated with activity.
-        LaunchedEffect(true) {
-            while (true) {
-                // Swap theme every 15 seconds
-                delay(15_000)
-                if (theme.value == States.Theme.CustomTheme) {
-                    theme.value = States.Theme.MainTheme
-                } else {
-                    theme.value = States.Theme.CustomTheme
+        CompositionLocalProvider(
+            LocalDesignDocSettings provides
+                DesignDocSettings(
+                    useSquoosh = true,
+                    customVariantTransition = { context ->
+                        SmartAnimateTransition(
+                            tween(
+                                durationMillis = animationDuration,
+                                easing = animationEasingCurve,
+                            ),
+                            delayMillis = animationDelay
+                        )
+                    }
+                )
+        ) {
+            DesignVariableCollection(theme.value.themeName) {
+                DesignVariableModeValues(themeModeMap) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // Cluster UI
+                        clusterDoc.MainFrame()
+                    }
                 }
             }
         }
         LaunchedEffect(mode.value.name, theme.value.themeName) {
-            Log.d(
+            Log.i(
                 TAG,
                 "Sending Design token update to harry " +
                     "Theme: ${theme.value.themeName} Mode: ${mode.value.name} "
             )
             harryClient?.designTokenUpdate(theme.value.themeName, mode.value.name)
+        }
+        LaunchedEffect(locale.value) {
+            Log.i(TAG, "Sending Locale update to harry ${locale.value}")
+            harryClient?.localeUpdate(locale.value)
         }
     }
 
@@ -432,6 +467,10 @@ class MainActivity : ComponentActivity() {
         return Intent(context, UserProxyService::class.java)
     }
 
+    private fun setPixelEncodedData() {
+        doc?.setPixelEncodedData(System.currentTimeMillis())
+    }
+
     private fun sendHeartbeat() {
         harryClient?.heartbeat()
     }
@@ -468,12 +507,21 @@ class MainActivity : ComponentActivity() {
 
     private fun onKeyEvent(keyEvent: KeyEvent) {
         Log.d(TAG, "onKeyEvent: $keyEvent")
-        if (keyEvent.keyCode == KeyEvent.KEYCODE_MENU) {
-            if (keyEvent.action != KeyEvent.ACTION_DOWN) {
-                return
+        if (keyEvent.action == KeyEvent.ACTION_DOWN) {
+            when (keyEvent.keyCode) {
+                KeyEvent.KEYCODE_C -> {
+                    // Switch theme to Custom theme
+                    themeMutableState.value = States.Theme.CustomTheme
+                }
+                KeyEvent.KEYCODE_D -> {
+                    // Switch theme to Default theme(Main theme)
+                    themeMutableState.value = States.Theme.MainTheme
+                }
+                KeyEvent.KEYCODE_MENU -> {
+                    keyEvent.source = keyEvent.source or InputDevice.SOURCE_CLASS_POINTER
+                    inputMethodManager?.dispatchKeyEventFromInputMethod(currentFocus, keyEvent)
+                }
             }
-            keyEvent.source = keyEvent.source or InputDevice.SOURCE_CLASS_POINTER
-            inputMethodManager?.dispatchKeyEventFromInputMethod(currentFocus, keyEvent)
         }
     }
 

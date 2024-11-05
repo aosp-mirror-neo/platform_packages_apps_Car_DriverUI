@@ -23,6 +23,7 @@ import com.google.displaysafety.harry.DocumentSwitchedRequest
 import com.google.displaysafety.harry.DocumentUpdatedRequest
 import com.google.displaysafety.harry.HarryGrpcServiceGrpcKt
 import com.google.displaysafety.harry.HeartbeatRequest
+import com.google.displaysafety.harry.LocaleUpdateRequest
 import com.google.protobuf.ByteString
 import io.grpc.ChannelCredentials
 import io.grpc.Grpc
@@ -108,6 +109,19 @@ class HarryGrpcClient(
                 Log.i(TAG, "designTokenUpdate: response $response")
             } catch (e: StatusException) {
                 Log.e(TAG, "designTokenUpdate: error: $e")
+            }
+        }
+    }
+    override fun localeUpdate(languageTag: String) {
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val response =
+                    stub.localeUpdate(
+                        LocaleUpdateRequest.newBuilder().setLanguageTag(languageTag).build()
+                    )
+                Log.i(TAG, "localeUpdate: response $response")
+            } catch (e: StatusException) {
+                Log.e(TAG, "localeUpdate: error: $e")
             }
         }
     }

@@ -54,6 +54,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.android.car.driverui.ClusterViewModel
 import com.android.car.driverui.DateTimeViewModel
+import com.android.car.driverui.LongValueRGBEncoder
 import com.android.car.driverui.MainActivity
 import com.android.car.driverui.MediaData
 import com.android.car.driverui.PhoneData
@@ -75,6 +76,7 @@ import com.android.car.driverui.figma.common.VirtualDisplay
 import com.android.designcompose.ComponentReplacementContext
 import com.android.designcompose.DesignComposeCallbacks
 import com.android.designcompose.DesignDocOverride
+import com.android.designcompose.ImageReplacementContext
 import com.android.designcompose.Meter
 import com.android.designcompose.MeterState
 import com.android.designcompose.ReplacementContent
@@ -105,20 +107,24 @@ class Cluster(
     private val designDocId: DesignDocId,
     private val appContext: Context,
     private val appCardPresenter: AppCardPresenter,
+    private val encodeDataInPixels: Boolean,
 ) {
     private var maps: VirtualDisplay? = null
     val mediaDataMutableState: MutableState<MediaData?> = mutableStateOf(null)
     val phoneDataMutableState: MutableState<PhoneData?> = mutableStateOf(null)
     private lateinit var currentStateFun: ((States.DistantDisplayState) -> Unit)
     private var distantDisplayView: DistantDisplayView? = null
-    var receiver: BroadcastReceiver? = null
+    private var receiver: BroadcastReceiver? = null
     private var distantDisplayManager: CarDistantDisplayManager? = null
     private var surfaceView: SurfaceView? = null
     private var loadDistantDisplayView = false
     val panel1State: MutableState<Panel1> = mutableStateOf(Panel1.none)
     val panel2State: MutableState<Panel2> = mutableStateOf(Panel2.media)
     val panel3State: MutableState<Panel3> = mutableStateOf(Panel3.none)
-    val mediaPlayerState: MutableState<MediaPlayerState> = mutableStateOf(MediaPlayerState.nomedia)
+    val mediaPlayerState: MutableState<MediaPlayerState> =
+        mutableStateOf(MediaPlayerState.nomedia)
+    private val pixelEncodedData: MutableState<Long> = mutableStateOf(0L)
+    private var rgbEncoder: LongValueRGBEncoder? = null
 
     init {
         maps = VirtualDisplay()
@@ -180,7 +186,7 @@ class Cluster(
         return displayContext
     }
 
-    fun registerCustomKeyEventBroadcastReceiver(
+    private fun registerCustomKeyEventBroadcastReceiver(
         context: Context,
         receiver: BroadcastReceiver,
     ) {
@@ -252,6 +258,10 @@ class Cluster(
             @Design(node = "#driving/map-view")
             maps: @Composable (ComponentReplacementContext) -> Unit,
 
+            // Data encoded in pixels
+            @Design(node = "#android/encoded-data")
+            encodedData: @Composable (ImageReplacementContext) -> Bitmap?,
+
             // heartbeat
             @DesignVariant(property = "#heartbeat") heartbeatState: HeartbeatState,
         )
@@ -277,7 +287,9 @@ class Cluster(
 
     fun setMediaData(data: MediaData?) {
         mediaDataMutableState.value = data
-        data?.let { mediaPlayerState.value = MediaPlayerState.on }
+        if (hasValidMediaData(data)) {
+            mediaPlayerState.value = MediaPlayerState.on
+        }
     }
 
     fun setPhoneData(data: PhoneData?) {
@@ -301,6 +313,10 @@ class Cluster(
         panel2State.value = Panel2.media
         panel3State.value = Panel3.none
         mediaPlayerState.value = MediaPlayerState.nomedia
+    }
+
+    fun setPixelEncodedData(data: Long) {
+        pixelEncodedData.value = data
     }
 
     @Composable
@@ -371,7 +387,7 @@ class Cluster(
         when {
             hasActivePhoneCall -> updatePanel2State(Panel2.phone)
             navEnabled -> updatePanel2State(Panel2.nav)
-            mediaData != null -> updatePanel2State(Panel2.media)
+            hasValidMediaData(mediaData) -> updatePanel2State(Panel2.media)
             else -> setupPanelsToDefaultState()
         }
 
@@ -414,6 +430,16 @@ class Cluster(
                             Log.d(TAG, " changing state to dd_nav :")
                         }
                     }
+                    val keyEvent: String =
+                        intent?.getStringExtra("NOTIFY_DRIVER_UI_EXTRA_KEY").toString()
+                    when (keyEvent) {
+                        "WIDGET_MODE" -> {
+                            appCardViewModel.shiftAppCards()
+                        }
+                        "MOVE_NAV_VIEW" -> {
+                            currentStateFun(States.DistantDisplayState.dd_nav)
+                        }
+                    }
                 }
             }
         }
@@ -451,7 +477,7 @@ class Cluster(
         val mediaProgressState =
             remember(mediaData?.progressMillis) {
                 mutableFloatStateOf(
-                    if (mediaData != null && mediaData.durationMillis > 0) {
+                    if (hasValidMediaData(mediaData) && mediaData!!.durationMillis > 0) {
                         // Calculate percentage of progress to fill bar from 0 to 100
                         (ceil((mediaData.progressMillis * 100f / mediaData.durationMillis)))
                     } else 0f
@@ -483,21 +509,21 @@ class Cluster(
                     AsyncImage(
                         model = phoneData?.callerAvatarUri ?: "",
                         placeholder =
-                            painterResource(
-                                id = R.drawable.product_logo_avatar_anonymous_color_120
-                            ),
+                        painterResource(
+                            id = R.drawable.product_logo_avatar_anonymous_color_120
+                        ),
                         error =
-                            painterResource(
-                                id = R.drawable.product_logo_avatar_anonymous_color_120
-                            ),
+                        painterResource(
+                            id = R.drawable.product_logo_avatar_anonymous_color_120
+                        ),
                         contentDescription = "Phone caller image",
                         modifier = ctx.layoutModifier.fillMaxSize().clip(CircleShape)
                     )
                 },
                 phoneCallConnectTime =
-                    SelfRefreshDescriptionLiveData.formatCallDuration(
-                        phoneData?.connectTimeMillis ?: 0
-                    ),
+                SelfRefreshDescriptionLiveData.formatCallDuration(
+                    phoneData?.connectTimeMillis ?: 0
+                ),
                 temp = "${vehicleState.outsideTemperature.value.roundToInt()}",
                 tempUnit = getTemperatureUnit(application, vehicleState.temperatureUnits.value),
                 weatherState = WeatherState.clear_sky_day,
@@ -520,6 +546,13 @@ class Cluster(
                             Log.e(TAG, "Cluster activity not set in service. No nav.")
                         }
                     }
+                },
+                encodedData = { ctx ->
+                    var bitmap: Bitmap? = null
+                    if (encodeDataInPixels) {
+                        bitmap = encodeDataInPixels(ctx, pixelEncodedData.value)
+                    }
+                    bitmap
                 },
                 distantDisplay = { ctx ->
                     var distantDisplayView: DistantDisplayView = remember {
@@ -550,6 +583,37 @@ class Cluster(
         }
     }
 
+    /**
+     * Encodes the {@code data} into pixels in a Bitmap.
+     *
+     * The returned Bitmap is then rendered in the designated area of the cluster UI.
+     */
+    private fun encodeDataInPixels(ctx: ImageReplacementContext, data: Long): Bitmap? {
+        val width = ctx.imageContext.getPixelWidth()
+        val height = ctx.imageContext.getPixelHeight()
+        val bgColor = ctx.imageContext.getBackgroundColor()
+        var bitmap: Bitmap? = null
+        if (
+            bgColor != null &&
+            width != null &&
+            height != null &&
+            width >= LongValueRGBEncoder.ARRAY_SIZE &&
+            height >= 1
+        ) {
+            if (
+                rgbEncoder == null ||
+                rgbEncoder?.bitmapWidth != width ||
+                rgbEncoder?.bitmapHeight != height
+            ) {
+                rgbEncoder = LongValueRGBEncoder(width, height)
+            }
+            bitmap = rgbEncoder?.bitmapForData(data, bgColor)
+        } else {
+            Log.e(TAG, "Incorrect configuration of pixel encoded data node in design document.")
+        }
+        return bitmap
+    }
+
     private fun isDisplayManagerPresent() =
         try {
             Cluster::class
@@ -570,6 +634,9 @@ class Cluster(
             else -> context.getString(R.string.fahrenheit)
         }
     }
+
+    private fun hasValidMediaData(mediaData: MediaData?) =
+        (mediaData != null && mediaData!!.title.isNullOrBlank().not())
 
     // If currently focused app has no cluster activity, we indicate so.
     // Otherwise, we use the activity of the currently focused app

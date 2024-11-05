@@ -55,6 +55,9 @@
     <string name="har_grpc_fallback_ip" translatable="false">127.0.0.1</string>
     <integer name="har_grpc_fallback_port" translatable="false">7001</integer>
 
+    <!-- Encodes information in a set of pixels -->
+    <bool name="encode_data_in_pixels" translatable="false">false</bool>
+
     <!-- Overlay this resource to change figma configuration -->
     <string name="figma_doc" translatable="false">SB6ME0eT2ku8rFT7Y3eBX8</string>
 
