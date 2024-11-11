@@ -90,8 +90,8 @@ android {
 dependencies {
     val grpc = "1.65.0"
 
-    implementation("com.android.designcompose:designcompose:0.30.0")
-    ksp("com.android.designcompose:codegen:0.30.0")
+    implementation(libs.designcompose)
+    ksp(libs.designcompose.codegen)
 
     val composeBom = platform("androidx.compose:compose-bom:2023.06.01")
     implementation(composeBom)
