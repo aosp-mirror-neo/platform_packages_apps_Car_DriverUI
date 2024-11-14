@@ -53,11 +53,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.intl.Locale
+import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.android.car.driverui.appcard.AppCardPresenter
@@ -274,12 +276,15 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     fun MainContent(clusterDoc: Cluster) {
+        // Current app configuration
+        val localConfigs = LocalConfiguration.current
         // The variable theme (collection) override to use from Figma
         val theme = remember { themeMutableState }
         // The Light/Dark mode override
         val mode = remember { mutableStateOf(States.VariableMode.Dark) }
         // Currently selected locale.
-        val locale = remember { mutableStateOf(Locale.current.toLanguageTag()) }
+        val locale = remember(ConfigurationCompat.getLocales(localConfigs)) { mutableStateOf(
+            ConfigurationCompat.getLocales(localConfigs)[0]) }
         // Transition animation easing curve
         val animationEasingCurve = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
         // Animation duration in milliseconds
@@ -289,7 +294,7 @@ class MainActivity : ComponentActivity() {
 
         // Using System configuration to observe and use system light and dark mode info.
         mode.value =
-            if (LocalConfiguration.current.isNightModeActive) States.VariableMode.Dark
+            if (localConfigs.isNightModeActive) States.VariableMode.Dark
             else States.VariableMode.Light
 
         var themeModeMap =
@@ -314,9 +319,12 @@ class MainActivity : ComponentActivity() {
         ) {
             DesignVariableCollection(theme.value.themeName) {
                 DesignVariableModeValues(themeModeMap) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        // Cluster UI
-                        clusterDoc.MainFrame()
+                    // Key re-render the UI on locale config changes
+                    key(locale.value) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            // Cluster UI
+                            clusterDoc.MainFrame()
+                        }
                     }
                 }
             }
@@ -329,9 +337,9 @@ class MainActivity : ComponentActivity() {
             )
             harryClient?.designTokenUpdate(theme.value.themeName, mode.value.name)
         }
-        LaunchedEffect(locale.value) {
-            Log.i(TAG, "Sending Locale update to harry ${locale.value}")
-            harryClient?.localeUpdate(locale.value)
+        LaunchedEffect(locale.value!!.toLanguageTag()) {
+            Log.i(TAG, "Sending Locale update to harry ${locale.value!!.toLanguageTag()}")
+            harryClient?.localeUpdate(locale.value!!.toLanguageTag())
         }
     }
 
