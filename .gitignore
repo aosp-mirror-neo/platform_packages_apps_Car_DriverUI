@@ -1,0 +1,10 @@
+# IntelliJ
+.idea/
+*.iml
+
+# Python
+*.pyc
+
+# Ignore Gradle project-specific cache directory
+.gradle
+local.properties
