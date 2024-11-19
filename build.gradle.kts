@@ -65,6 +65,15 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
+    signingConfigs {
+        create("platformAosp") {
+            storeFile = file(gradle.extra["platformAospCertPath"].toString())
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     flavorDimensions += listOf("device")
     productFlavors {
         create("default") {
@@ -72,6 +81,13 @@ android {
             isDefault = true
         }
         create("emulator") { dimension = "device" }
+
+        if (file(gradle.extra["platformAospCertPath"].toString()).exists()) {
+            create("platformAosp") {
+                dimension = "device"
+                signingConfig = signingConfigs.getByName("platformAosp")
+            }
+        }
     }
 
     buildTypes { getByName("debug") { signingConfig = signingConfigs.getByName("debug") } }
