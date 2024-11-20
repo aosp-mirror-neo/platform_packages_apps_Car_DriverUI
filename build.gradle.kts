@@ -28,7 +28,7 @@ plugins {
     alias(libs.plugins.designcompose)
     alias(libs.plugins.protobuf)
 
-    id("buildSrc.jdk.jdk17")
+    id("buildSrc.jdk.jdk21")
 }
 
 // Protobuf generator
