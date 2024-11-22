@@ -58,7 +58,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.intl.Locale
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -264,6 +263,7 @@ class MainActivity : ComponentActivity() {
                             lifecycleScope
                         )
                     2 -> HarrySdvRpcClient.create(this, getTlsChannelCredentials(), lifecycleScope)
+                    3 -> HarrySdvGatewayClient(packageName, lifecycleScope)
                     else -> {
                         Log.w(TAG, "Unexpected har_client_type=$harClientType.")
                         null
