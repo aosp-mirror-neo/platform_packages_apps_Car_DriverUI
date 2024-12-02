@@ -39,11 +39,12 @@
     Defnes the type of the HAR connection
     0 = gRPC
     1 = Protobuf messages over TCP
-    2 = SDV Service Discovery and RPC Agent (default)
+    2 = SDV Service Discovery and RPC Agent
+    3 = SDV Gateway (default)
 
     Overlay this resource appropriately for the platform.
     -->
-    <integer name="har_client_type" translatable="false">0</integer>
+    <integer name="har_client_type" translatable="false">3</integer>
 
     <!--
     HAR SDV Service Discovery fallback IP Address and port.

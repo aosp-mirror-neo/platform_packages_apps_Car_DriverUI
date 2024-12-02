@@ -13,14 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 syntax = "proto3";
 
 option java_multiple_files = true;
 option java_package = "com.google.displaysafety.harry";
 option java_outer_classname = "HarryProto";
 
-package displaysafety.harry;
+package com.sdv.google.display_safety;
 
 // Heartbeat request.
 message HeartbeatRequest {
@@ -32,6 +31,7 @@ message HeartbeatRequest {
     SOURCE_UNKNOWN = 0;
     SOURCE_ANDROID = 1;
     SOURCE_INSTRUMENT_CLUSTER = 2;
+    SOURCE_CAMERA_SERVICE = 3;
   }
   Source source = 2;
 }
@@ -144,11 +144,7 @@ message HarryResponse {
   }
 }
 
-service HarryService {
-  rpc Handle(HarryRequest) returns (HarryResponse) {}
-}
-
-service HarryGrpcService {
+service DriverUIService {
   rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse) {}
   rpc DocumentSwitched(DocumentSwitchedRequest) returns (DocumentSwitchedResponse) {}
   rpc DocumentUpdated(DocumentUpdatedRequest) returns (DocumentUpdatedResponse) {}

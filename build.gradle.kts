@@ -115,6 +115,9 @@ dependencies {
     // Display Safety proto files
     protobuf(files("proto"))
 
+    // Libraries needed for SDV-Gateway
+    implementation(files("src/main/libs/libsdvgatewayclient-java.jar"))
+
     implementation("androidx.activity:activity-compose:1.7.2")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("androidx.legacy:legacy-support-v4:1.0.0")
