@@ -17,18 +17,17 @@
 import com.google.protobuf.gradle.id
 import com.google.protobuf.gradle.protobuf
 
-apply(plugin = "com.android.designcompose")
-
 plugins {
     kotlin("android")
     id("com.android.application")
     id("aaosApps.buildLogic")
-
+    id("com.google.protobuf")
     alias(libs.plugins.ksp)
     alias(libs.plugins.designcompose)
-    alias(libs.plugins.protobuf)
+}
 
-    id("buildSrc.jdk.jdk21")
+aaosAppsBuildCfg {
+    jdkToolchain.set(21)
 }
 
 // Protobuf generator
