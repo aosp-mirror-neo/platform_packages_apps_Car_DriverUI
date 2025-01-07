@@ -57,7 +57,7 @@ android {
     defaultConfig {
         applicationId = applicationID
         minSdk = 32
-        targetSdk = project.extra["aaosLatestSDK"].toString().toInt()
+        targetSdk = 34
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
