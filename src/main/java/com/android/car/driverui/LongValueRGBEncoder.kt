@@ -20,39 +20,13 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.android.car.driverui.figma.cluster.Cluster
 
-// Encodes a given Long value into pixels in a bitmap.
-
-class LongValueRGBEncoder(val bitmapWidth: Int, val bitmapHeight: Int) {
-
-    private val bitmap: Bitmap =
-        Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
-    private val encodedDataPixels: Array<Int> = Array(ARRAY_SIZE) { 0 }
-    private val enablePixelEncodingDebug = true
-
-    /** Return the bitmap after setting pixels encoded with the given ${@code data}. */
-    fun bitmapForData(data: Long, backgroundColor: Int): Bitmap {
-        encodedDataPixels.fill(backgroundColor)
-        encode(data, encodedDataPixels)
-        var pixpos = 0
-        for (i in ARRAY_SIZE - 1 downTo 0) bitmap.setPixel(pixpos++, 0, encodedDataPixels[i])
-        if (enablePixelEncodingDebug) {
-            Log.d(
-                TAG,
-                "Data: $data, BackgroundColor:$backgroundColor, ${intToBinaryString(backgroundColor)}"
-            )
-            printArray(encodedDataPixels)
-            val decodedValue = decode(encodedDataPixels)
-            Log.d(
-                Cluster.TAG,
-                "match: ${data == decodedValue}, EncodedValue: $data, DecodedValue: $decodedValue"
-            )
-        }
-
-        return bitmap
-    }
+// Utility class for encoding a given Long value into pixels in a bitmap.
+class LongValueRGBEncoder {
 
     companion object {
         const val TAG = "LongValueRGBEncoder"
+
+        private const val ENABLE_PIXEL_ENCODING_DEBUG = false
 
         val ARRAY_SIZE = kotlin.math.ceil(Long.SIZE_BITS.toDouble() / 3).toInt()
         private const val BYTE1_MASK = 0x01
@@ -126,14 +100,49 @@ class LongValueRGBEncoder(val bitmapWidth: Int, val bitmapHeight: Int) {
             return decodedValue
         }
 
-        fun printArray(pixels: Array<Int>) {
+        /**
+         * Updates the bitmap by setting pixels encoded with the given data.
+         *
+         * @param bitmap the {@link Bitmap} to set pixels in
+         * @param data the data to encode
+         * @param backgroundColor the Bitmap's background color before encoding {@code data}
+         */
+        fun updateBitmapForData(bitmap: Bitmap, data: Long, backgroundColor: Int): Boolean {
+            if (bitmap.width < ARRAY_SIZE || bitmap.height <= 0) {
+                Log.e(TAG, "Invalid bitmap dimensions")
+                return false
+            }
+            val encodedDataPixels: Array<Int> = Array(ARRAY_SIZE) { backgroundColor }
+            encode(data, encodedDataPixels)
+            var pixpos = 0
+            for (i in ARRAY_SIZE - 1 downTo 0) {
+                bitmap.setPixel(pixpos, 0, encodedDataPixels[i])
+                pixpos++
+            }
+            if (ENABLE_PIXEL_ENCODING_DEBUG) {
+                Log.d(
+                    TAG,
+                    "Data: $data, BackgroundColor:$backgroundColor, ${intToBinaryString(backgroundColor)}",
+                )
+                printArray(encodedDataPixels)
+                val decodedValue = decode(encodedDataPixels)
+                Log.d(
+                    Cluster.TAG,
+                    "match: ${data == decodedValue}, EncodedValue: $data, DecodedValue: $decodedValue",
+                )
+            }
+
+            return true
+        }
+
+        private fun printArray(pixels: Array<Int>) {
             var counter = 0
             pixels.forEach { p ->
                 Log.d(Cluster.TAG, "Pixel[${counter++}]: ${intToBinaryString(p)} value: $p")
             }
         }
 
-        fun intToBinaryString(value: Int): String {
+        private fun intToBinaryString(value: Int): String {
             return value.toUInt().toString(radix = 2).padStart(32, '0')
         }
     }

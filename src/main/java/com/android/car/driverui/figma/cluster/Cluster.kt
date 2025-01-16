@@ -121,10 +121,9 @@ class Cluster(
     val panel1State: MutableState<Panel1> = mutableStateOf(Panel1.none)
     val panel2State: MutableState<Panel2> = mutableStateOf(Panel2.media)
     val panel3State: MutableState<Panel3> = mutableStateOf(Panel3.none)
-    val mediaPlayerState: MutableState<MediaPlayerState> =
-        mutableStateOf(MediaPlayerState.nomedia)
+    val mediaPlayerState: MutableState<MediaPlayerState> = mutableStateOf(MediaPlayerState.nomedia)
     private val pixelEncodedData: MutableState<Long> = mutableStateOf(0L)
-    private var rgbEncoder: LongValueRGBEncoder? = null
+    private var pixelEncodedBitmap: Bitmap? = null
 
     init {
         maps = VirtualDisplay()
@@ -197,7 +196,7 @@ class Cluster(
             customKeyEventFilter,
             null,
             null,
-            Context.RECEIVER_EXPORTED
+            Context.RECEIVER_EXPORTED,
         )
     }
 
@@ -509,21 +508,21 @@ class Cluster(
                     AsyncImage(
                         model = phoneData?.callerAvatarUri ?: "",
                         placeholder =
-                        painterResource(
-                            id = R.drawable.product_logo_avatar_anonymous_color_120
-                        ),
+                            painterResource(
+                                id = R.drawable.product_logo_avatar_anonymous_color_120
+                            ),
                         error =
-                        painterResource(
-                            id = R.drawable.product_logo_avatar_anonymous_color_120
-                        ),
+                            painterResource(
+                                id = R.drawable.product_logo_avatar_anonymous_color_120
+                            ),
                         contentDescription = "Phone caller image",
-                        modifier = ctx.layoutModifier.fillMaxSize().clip(CircleShape)
+                        modifier = ctx.layoutModifier.fillMaxSize().clip(CircleShape),
                     )
                 },
                 phoneCallConnectTime =
-                SelfRefreshDescriptionLiveData.formatCallDuration(
-                    phoneData?.connectTimeMillis ?: 0
-                ),
+                    SelfRefreshDescriptionLiveData.formatCallDuration(
+                        phoneData?.connectTimeMillis ?: 0
+                    ),
                 temp = "${vehicleState.outsideTemperature.value.roundToInt()}",
                 tempUnit = getTemperatureUnit(application, vehicleState.temperatureUnits.value),
                 weatherState = WeatherState.clear_sky_day,
@@ -534,13 +533,13 @@ class Cluster(
                         if (navigationActivity != null) {
                             Log.i(
                                 TAG,
-                                "Showing NavigationActivity ${navigationActivity.flattenToString()}"
+                                "Showing NavigationActivity ${navigationActivity.flattenToString()}",
                             )
                             maps?.NestedVirtualDisplayView(
                                 modifier = ctx.layoutModifier,
                                 getActivityInfo(LocalContext.current, navigationActivity),
                                 "Cluster Navigation display",
-                                true
+                                true,
                             )
                         } else {
                             Log.e(TAG, "Cluster activity not set in service. No nav.")
@@ -592,26 +591,30 @@ class Cluster(
         val width = ctx.imageContext.getPixelWidth()
         val height = ctx.imageContext.getPixelHeight()
         val bgColor = ctx.imageContext.getBackgroundColor()
-        var bitmap: Bitmap? = null
-        if (
-            bgColor != null &&
-            width != null &&
-            height != null &&
-            width >= LongValueRGBEncoder.ARRAY_SIZE &&
-            height >= 1
-        ) {
-            if (
-                rgbEncoder == null ||
-                rgbEncoder?.bitmapWidth != width ||
-                rgbEncoder?.bitmapHeight != height
-            ) {
-                rgbEncoder = LongValueRGBEncoder(width, height)
+
+        if (bgColor != null && width != null && height != null) {
+            val bitmap: Bitmap = getBitmap(width, height)
+            if (LongValueRGBEncoder.updateBitmapForData(bitmap, data, bgColor)) {
+                return bitmap
             }
-            bitmap = rgbEncoder?.bitmapForData(data, bgColor)
         } else {
-            Log.e(TAG, "Incorrect configuration of pixel encoded data node in design document.")
+            Log.e(TAG, "Incorrect configura]tion of pixel encoded data node in design document.")
         }
-        return bitmap
+        return null
+    }
+
+    private fun getBitmap(bitmapWidth: Int, bitmapHeight: Int): Bitmap {
+        // Return the current bitmap if matches the given dimensions.
+        if (
+            pixelEncodedBitmap != null &&
+                pixelEncodedBitmap?.width == bitmapWidth &&
+                pixelEncodedBitmap?.height == bitmapHeight
+        ) {
+            return pixelEncodedBitmap!!
+        }
+        pixelEncodedBitmap?.recycle()
+        pixelEncodedBitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
+        return pixelEncodedBitmap!!
     }
 
     private fun isDisplayManagerPresent() =
@@ -701,7 +704,7 @@ class Cluster(
         return if (
             application.packageManager.checkPermission(
                 "android.car.permission.CAR_DISPLAY_IN_CLUSTER",
-                packageName
+                packageName,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
             Log.i(
@@ -709,8 +712,8 @@ class Cluster(
                 String.format(
                     "Package '%s' doesn't have permission %s",
                     packageName,
-                    "android.car.permission.CAR_DISPLAY_IN_CLUSTER"
-                )
+                    "android.car.permission.CAR_DISPLAY_IN_CLUSTER",
+                ),
             )
             null
         } else {
@@ -722,7 +725,7 @@ class Cluster(
                 application.packageManager.queryIntentActivitiesAsUser(
                     intent,
                     64,
-                    UserHandle.of(ActivityManager.getCurrentUser())
+                    UserHandle.of(ActivityManager.getCurrentUser()),
                 )
             if (resolveList.isNotEmpty() && resolveList[0].activityInfo != null) {
                 val info = resolveList[0].activityInfo
@@ -769,7 +772,7 @@ private fun LocalDateTime.parseCalendar(): Triple<String, String, String> {
     return Triple(
         this.format(DateTimeFormatter.ofPattern("LLL d")),
         this.format(DateTimeFormatter.ofPattern("hh:mm")),
-        this.format(DateTimeFormatter.ofPattern("a"))
+        this.format(DateTimeFormatter.ofPattern("a")),
     )
 }
 
