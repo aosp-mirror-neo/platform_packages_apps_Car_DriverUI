@@ -27,7 +27,7 @@ plugins {
 }
 
 aaosAppsBuildCfg {
-    jdkToolchain.set(21)
+    jdkToolchain.set(17)
 }
 
 // Protobuf generator
