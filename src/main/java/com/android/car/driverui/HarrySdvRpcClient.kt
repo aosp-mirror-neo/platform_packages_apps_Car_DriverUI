@@ -98,4 +98,8 @@ class HarrySdvRpcClient private constructor(private val delegate: HarryClient) :
     override fun designTokenUpdate(theme: String, variableMode: String) {
         delegate.designTokenUpdate(theme, variableMode)
     }
+
+    override fun localeUpdate(languageTag: String) {
+        delegate.localeUpdate(languageTag)
+    }
 }

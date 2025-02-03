@@ -39,10 +39,17 @@ interface HarryClient {
     fun documentUpdated(docId: String, serializedDocument: ByteString)
 
     /**
-     * Notifies HAR to change what theme and modes are used for display.
+     * Notifies harry to change what design tokens are used for display.
      *
      * @param theme The theme to use for display.
      * @param variableMode The variable mode to use for display.
      */
     fun designTokenUpdate(theme: String, variableMode: String)
+
+    /**
+     * Notifies harry to change what locale is used.
+     *
+     * @param languageTag RFC 4647 style language tag with new locale.
+     */
+    fun localeUpdate(languageTag: String)
 }

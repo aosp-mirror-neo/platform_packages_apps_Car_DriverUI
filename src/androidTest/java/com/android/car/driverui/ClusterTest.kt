@@ -67,7 +67,8 @@ class ClusterTest {
                 designComposeCallbacks,
                 designDocId,
                 appContext,
-                appCardPresenter
+                appCardPresenter,
+                encodeDataInPixels = false
             )
     }
 
