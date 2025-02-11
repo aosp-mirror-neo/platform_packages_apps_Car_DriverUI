@@ -164,7 +164,6 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-intents:3.4.0") {
         exclude(group = "org.checkerframework", module = "checker")
     }
-    androidTestImplementation(project(":car-testing-common"))
     androidTestImplementation("org.hamcrest:hamcrest:2.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.3")
     androidTestImplementation("androidx.test:core:1.5.0")

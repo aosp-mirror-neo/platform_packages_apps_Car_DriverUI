@@ -23,7 +23,7 @@ import android.car.hardware.CarPropertyValue
 import android.car.hardware.property.CarPropertyManager
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
-import com.android.car.testing.common.InstantTaskExecutorRule
+import com.android.car.apps.common.testutils.InstantTaskExecutorRule
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
