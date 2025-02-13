@@ -21,6 +21,7 @@ import android.util.Log
 import com.google.displaysafety.harry.DesignTokenUpdateRequest
 import com.google.displaysafety.harry.DocumentSwitchedRequest
 import com.google.displaysafety.harry.DocumentUpdatedRequest
+import com.google.displaysafety.harry.DocumentUpdatedResponse
 import com.google.displaysafety.harry.DriverUIServiceGrpcKt
 import com.google.displaysafety.harry.HeartbeatRequest
 import com.google.displaysafety.harry.LocaleUpdateRequest
@@ -35,6 +36,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 
 // SDVGateway based implementation of {@link HarryClient}.
@@ -94,17 +97,63 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val response =
-                    stub!!.documentUpdated(
-                        DocumentUpdatedRequest.newBuilder()
-                            .setDocumentId(docId)
-                            .setSerializedDocument(serializedDocument)
-                            .build(),
-                        metadata,
-                    )
+                    if (ENABLE_DOCUMENT_UPDATED_STREAMING) {
+                        documentUpdatedStreaming(docId, serializedDocument)
+                    } else {
+                        documentUpdatedUnary(docId, serializedDocument)
+                    }
                 Log.i(TAG, "documentUpdated: response $response")
             } catch (e: StatusException) {
                 Log.e(TAG, "documentUpdated: error: $e")
             }
+        }
+    }
+
+    private suspend fun documentUpdatedUnary(
+        docId: String,
+        serializedDocument: ByteString,
+    ): DocumentUpdatedResponse {
+        return stub!!.documentUpdated(
+            DocumentUpdatedRequest.newBuilder()
+                .setDocumentId(docId)
+                .setSerializedDocument(serializedDocument)
+                .build(),
+            metadata,
+        )
+    }
+
+    private suspend fun documentUpdatedStreaming(
+        docId: String,
+        serializedDocument: ByteString,
+    ): DocumentUpdatedResponse {
+        return stub!!.documentUpdatedStreaming(
+            generateDocumentUpdatedStreamingFlow(docId, serializedDocument),
+            metadata,
+        )
+    }
+
+    private fun generateDocumentUpdatedStreamingFlow(
+        docId: String,
+        serializedDocument: ByteString,
+    ): Flow<DocumentUpdatedRequest> = flow {
+        var remaining = serializedDocument.size()
+        var curPos = 0
+
+        while (remaining > 0) {
+            val writeSize =
+                if (remaining > DOCUMENT_UPDATED_STREAMING_PAYLOAD_SIZE_BYTES) {
+                    DOCUMENT_UPDATED_STREAMING_PAYLOAD_SIZE_BYTES
+                } else {
+                    remaining
+                }
+            emit(
+                DocumentUpdatedRequest.newBuilder()
+                    .setDocumentId(docId)
+                    .setSerializedDocument(serializedDocument.substring(curPos, curPos + writeSize))
+                    .build()
+            )
+            curPos += writeSize
+            remaining -= writeSize
         }
     }
 
@@ -214,6 +263,9 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
 
     companion object {
         const val TAG = "HarrySdvGatewayClient"
+
+        const val ENABLE_DOCUMENT_UPDATED_STREAMING = false
+        const val DOCUMENT_UPDATED_STREAMING_PAYLOAD_SIZE_BYTES = 4 * 1024 * 1024
 
         const val SERVICE_CONNECT_MAX_RETRIES = 60
         const val SERVICE_CONNECT_RETRY_DELAY_MS = 1000L
