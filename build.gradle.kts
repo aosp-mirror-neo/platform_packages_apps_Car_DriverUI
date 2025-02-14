@@ -22,6 +22,7 @@ plugins {
     id("com.android.application")
     id("aaosApps.buildLogic")
     id("com.google.protobuf")
+    alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
     alias(libs.plugins.designcompose)
 }
@@ -97,9 +98,6 @@ android {
         aidl = true
     }
 
-    composeOptions {
-        kotlinCompilerExtensionVersion = project.properties["composeCompilerVersion"].toString()
-    }
 }
 
 dependencies {
