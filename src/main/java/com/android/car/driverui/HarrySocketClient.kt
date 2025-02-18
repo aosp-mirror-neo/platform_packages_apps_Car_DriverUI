@@ -23,6 +23,7 @@ import com.google.displaysafety.harry.DocumentSwitchedRequest
 import com.google.displaysafety.harry.DocumentUpdatedRequest
 import com.google.displaysafety.harry.HarryRequest
 import com.google.displaysafety.harry.HeartbeatRequest
+import com.google.displaysafety.harry.LocaleUpdateRequest
 import com.google.protobuf.ByteString
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
@@ -62,6 +63,12 @@ class HarrySocketClient(
     override fun designTokenUpdate(theme: String, variableMode: String) {
         coroutineScope.launch(Dispatchers.IO) {
             sendRequest(createDesignTokenUpdateRequest(theme, variableMode))
+        }
+    }
+
+    override fun localeUpdate(languageTag: String) {
+        coroutineScope.launch(Dispatchers.IO) {
+            sendRequest(createLocaleUpdateRequest(languageTag))
         }
     }
 
@@ -150,6 +157,14 @@ class HarrySocketClient(
             .setDesignTokenUpdateRequest(
                 DesignTokenUpdateRequest.newBuilder().setTheme(theme).setVariableMode(variableMode)
             )
+            .build()
+    }
+
+    private fun createLocaleUpdateRequest(
+        languageTag: String,
+    ): HarryRequest {
+        return HarryRequest.newBuilder()
+            .setLocaleUpdateRequest(LocaleUpdateRequest.newBuilder().setLanguageTag(languageTag))
             .build()
     }
 

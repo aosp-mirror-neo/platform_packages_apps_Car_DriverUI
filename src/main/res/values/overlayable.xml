@@ -18,6 +18,8 @@
 <resources>
   <overlayable name="DriverUI">
     <policy type="system|product|signature">
+
+      <!-- config -->
       <item type="string" name="figma_doc"/>
       <item type="array" name="initial_app_cards"/>
       <item type="string" name="har_ip"/>
@@ -25,6 +27,41 @@
       <item type="integer" name="har_client_type"/>
       <item type="string" name="har_grpc_fallback_ip"/>
       <item type="integer" name="har_grpc_fallback_port"/>
+      <!-- serialized design doc: overlay this with a .dcf file to change design -->
+      <item type="raw" name="design_dcf"/>
+
+      <!-- label strings -->
+      <item type="string" name="label_mph"/>
+      <item type="string" name="label_mi"/>
+      <item type="string" name="label_please_check_tire_pressure"/>
+      <item type="string" name="label_loading"/>
+      <item type="string" name="label_no_media_playing"/>
+      <item type="string" name="label_maps"/>
+      <item type="string" name="label_battery_kw"/>
+      <item type="string" name="label_f_motor_kw"/>
+      <item type="string" name="label_r_motor_kw"/>
+      <item type="string" name="label_avg"/>
+      <item type="string" name="label_wh"/>
+      <item type="string" name="label_mi_hr"/>
+      <item type="string" name="label_volts"/>
+      <item type="string" name="label_amps"/>
+      <item type="string" name="label_hours_left"/>
+      <item type="string" name="label_wh_mi"/>
+      <item type="string" name="label_hi_margot"/>
+      <item type="string" name="label_20_deliveries_today"/>
+      <item type="string" name="label_est_3_hours"/>
+      <item type="string" name="label_rain_at_4_pm"/>
+      <item type="string" name="label_mi_1"/>
+      <item type="string" name="label_1_30_pm_eta"/>
+      <item type="string" name="label_15_min"/>
+      <item type="string" name="label_6_mi"/>
+      <item type="string" name="label_starbucks"/>
+      <item type="string" name="label_good_morning"/>
+      <item type="string" name="label_windshield_wiper_fluid_low"/>
+      <item type="string" name="desc_notification_text"/>
+      <item type="string" name="label_autopilot_engaged"/>
+      <item type="string" name="label_parked"/>
+
     </policy>
   </overlayable>
 </resources>

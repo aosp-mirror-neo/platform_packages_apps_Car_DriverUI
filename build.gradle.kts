@@ -17,18 +17,17 @@
 import com.google.protobuf.gradle.id
 import com.google.protobuf.gradle.protobuf
 
-apply(plugin = "com.android.designcompose")
-
 plugins {
     kotlin("android")
     id("com.android.application")
     id("aaosApps.buildLogic")
-
+    id("com.google.protobuf")
     alias(libs.plugins.ksp)
     alias(libs.plugins.designcompose)
-    alias(libs.plugins.protobuf)
+}
 
-    id("buildSrc.jdk.jdk17")
+aaosAppsBuildCfg {
+    jdkToolchain.set(17)
 }
 
 // Protobuf generator
@@ -58,11 +57,20 @@ android {
     defaultConfig {
         applicationId = applicationID
         minSdk = 32
-        targetSdk = project.extra["aaosLatestSDK"].toString().toInt()
+        targetSdk = 34
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
+    }
+
+    signingConfigs {
+        create("platformAosp") {
+            storeFile = file(gradle.extra["platformAospCertPath"].toString())
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     flavorDimensions += listOf("device")
@@ -72,6 +80,13 @@ android {
             isDefault = true
         }
         create("emulator") { dimension = "device" }
+
+        if (file(gradle.extra["platformAospCertPath"].toString()).exists()) {
+            create("platformAosp") {
+                dimension = "device"
+                signingConfig = signingConfigs.getByName("platformAosp")
+            }
+        }
     }
 
     buildTypes { getByName("debug") { signingConfig = signingConfigs.getByName("debug") } }
@@ -90,8 +105,8 @@ android {
 dependencies {
     val grpc = "1.65.0"
 
-    implementation("com.android.designcompose:designcompose:0.29.1")
-    ksp("com.android.designcompose:codegen:0.29.1")
+    implementation(libs.designcompose)
+    ksp(libs.designcompose.codegen)
 
     val composeBom = platform("androidx.compose:compose-bom:2023.06.01")
     implementation(composeBom)
