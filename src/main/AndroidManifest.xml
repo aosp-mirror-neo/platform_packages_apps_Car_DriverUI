@@ -45,7 +45,7 @@
   <uses-permission android:name="android.permission.READ_PHONE_STATE" />
   <uses-permission android:name="android.permission.READ_PRIVILEGED_PHONE_STATE" tools:ignore="ProtectedPermissions" />
   <!-- Allow the host to connect to app card content providers -->
-  <uses-permission android:name="android.car.permission.BIND_APP_CARD_PROVIDER" tools:ignore="ProtectedPermissions"/>
+  <uses-permission android:name="android.car.permission.BIND_APP_CARD_PROVIDER" tools:ignore="ProtectedPermissions" />
 
   <!-- Needed for apps that show DRM protected content -->
   <uses-permission android:name="android.permission.CAPTURE_VIDEO_OUTPUT"
@@ -65,8 +65,8 @@
   <!-- for SDV Gateway -->
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-  <uses-permission android:name="android.permission.MANAGE_ETHERNET_NETWORKS" />
-  <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+  <uses-permission android:name="android.permission.MANAGE_ETHERNET_NETWORKS" tools:ignore="ProtectedPermissions" />
+  <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
   <protected-broadcast android:name="android.car.cluster.NAVIGATION_STATE_UPDATE" />
 
