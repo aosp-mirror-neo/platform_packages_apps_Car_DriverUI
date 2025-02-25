@@ -28,7 +28,6 @@ import com.google.displaysafety.harry.LocaleUpdateRequest
 import com.google.protobuf.ByteString
 import google.sdv.gateway.client.SdvGatewayClient
 import io.grpc.ManagedChannel
-import io.grpc.Metadata
 import io.grpc.StatusException
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
@@ -58,8 +57,7 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
                         HeartbeatRequest.newBuilder()
                             .setUptime(SystemClock.uptimeMillis())
                             .setSource(HeartbeatRequest.Source.SOURCE_INSTRUMENT_CLUSTER)
-                            .build(),
-                        metadata,
+                            .build()
                     )
                 if (Log.isLoggable(TAG, Log.DEBUG)) {
                     Log.d(TAG, "heartbeat: response $response")
@@ -79,8 +77,7 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
             try {
                 val response =
                     stub!!.documentSwitched(
-                        DocumentSwitchedRequest.newBuilder().setDocumentId(docId).build(),
-                        metadata,
+                        DocumentSwitchedRequest.newBuilder().setDocumentId(docId).build()
                     )
                 Log.i(TAG, "documentSwitched: response $response")
             } catch (e: StatusException) {
@@ -117,8 +114,7 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
             DocumentUpdatedRequest.newBuilder()
                 .setDocumentId(docId)
                 .setSerializedDocument(serializedDocument)
-                .build(),
-            metadata,
+                .build()
         )
     }
 
@@ -127,8 +123,7 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
         serializedDocument: ByteString,
     ): DocumentUpdatedResponse {
         return stub!!.documentUpdatedStreaming(
-            generateDocumentUpdatedStreamingFlow(docId, serializedDocument),
-            metadata,
+            generateDocumentUpdatedStreamingFlow(docId, serializedDocument)
         )
     }
 
@@ -169,8 +164,7 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
                         DesignTokenUpdateRequest.newBuilder()
                             .setTheme(theme)
                             .setVariableMode(variableMode)
-                            .build(),
-                        metadata,
+                            .build()
                     )
                 Log.i(TAG, "designTokenUpdate: response $response")
             } catch (e: StatusException) {
@@ -188,8 +182,7 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
             try {
                 val response =
                     stub!!.localeUpdate(
-                        LocaleUpdateRequest.newBuilder().setLanguageTag(languageTag).build(),
-                        metadata,
+                        LocaleUpdateRequest.newBuilder().setLanguageTag(languageTag).build()
                     )
                 Log.i(TAG, "localeUpdate: response $response")
             } catch (e: StatusException) {
@@ -275,19 +268,8 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
         const val SDV_SERVICE_PACKAGE_NAME = "com.sdv.google.display_safety"
         const val SDV_SERVICE_BUNDLE_NAME = "HarSdvServiceBundle"
         const val SDV_SERVICE_UNIT_NAME = "com-sdv-google-display-safety-driver-ui-service"
-        private const val SDV_APP_FQIN_HEADER_NAME = "x-sdv-fqin"
-        private const val SDV_APP_FQIN =
-            "instance2:com.android.car.driverui.HarrySdvGatewayClient/default"
 
         // initComms cannot be called multiple times from the same process.
         private var sdvGatewayClient: SdvGatewayClient? = null
-        private var metadata = Metadata()
-
-        init {
-            metadata.put(
-                Metadata.Key.of(SDV_APP_FQIN_HEADER_NAME, Metadata.ASCII_STRING_MARSHALLER),
-                SDV_APP_FQIN,
-            )
-        }
     }
 }
