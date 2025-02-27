@@ -306,7 +306,6 @@ class MainActivity : ComponentActivity() {
         CompositionLocalProvider(
             LocalDesignDocSettings provides
                 DesignDocSettings(
-                    useSquoosh = true,
                     customVariantTransition = { context ->
                         SmartAnimateTransition(
                             tween(

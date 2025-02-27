@@ -259,7 +259,7 @@ class Cluster(
 
             // Data encoded in pixels
             @Design(node = "#android/encoded-data")
-            encodedData: @Composable (ImageReplacementContext) -> Bitmap?,
+            encodedData:  (ImageReplacementContext) -> Bitmap?,
 
             // heartbeat
             @DesignVariant(property = "#heartbeat") heartbeatState: HeartbeatState,
