@@ -21,7 +21,7 @@ import android.util.Log
 import com.google.displaysafety.harry.DesignTokenUpdateRequest
 import com.google.displaysafety.harry.DocumentSwitchedRequest
 import com.google.displaysafety.harry.DocumentUpdatedRequest
-import com.google.displaysafety.harry.HarryGrpcServiceGrpcKt
+import com.google.displaysafety.harry.DriverUIServiceGrpcKt
 import com.google.displaysafety.harry.HeartbeatRequest
 import com.google.displaysafety.harry.LocaleUpdateRequest
 import com.google.protobuf.ByteString
@@ -44,7 +44,7 @@ class HarryGrpcClient(
 ) : HarryClient {
 
     private var channel: ManagedChannel
-    private var stub: HarryGrpcServiceGrpcKt.HarryGrpcServiceCoroutineStub
+    private var stub: DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub
 
     override fun heartbeat() {
         coroutineScope.launch(Dispatchers.IO) {
@@ -112,6 +112,7 @@ class HarryGrpcClient(
             }
         }
     }
+
     override fun localeUpdate(languageTag: String) {
         coroutineScope.launch(Dispatchers.IO) {
             try {
@@ -133,7 +134,7 @@ class HarryGrpcClient(
             } else {
                 Grpc.newChannelBuilderForAddress(host, port, tlsChannelCredentials).build()
             }
-        stub = HarryGrpcServiceGrpcKt.HarryGrpcServiceCoroutineStub(channel)
+        stub = DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub(channel)
 
         Log.i(TAG, "Created HarryGrpcClient channel")
 

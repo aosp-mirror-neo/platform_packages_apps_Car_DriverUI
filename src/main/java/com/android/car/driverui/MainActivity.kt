@@ -58,7 +58,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.intl.Locale
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -148,9 +147,8 @@ class MainActivity : ComponentActivity() {
         encodeDataInPixels = resources.getBoolean(R.bool.encode_data_in_pixels)
 
         Car.createCar(applicationContext, /* handler= */ null, Car.CAR_WAIT_TIMEOUT_WAIT_FOREVER) {
-                car: Car,
-                ready: Boolean,
-            ->
+            car: Car,
+            ready: Boolean ->
             if (!ready) return@createCar
             userManager = car.getCarManager(CarUserManager::class.java)
             carInputManager = car.getCarManager(CarInputManager::class.java)
@@ -185,7 +183,7 @@ class MainActivity : ComponentActivity() {
                     DISPLAY_TYPE_INSTRUMENT_CLUSTER,
                     intArrayOf(CarInputManager.INPUT_TYPE_ALL_INPUTS),
                     CarInputManager.CAPTURE_REQ_FLAGS_TAKE_ALL_EVENTS_FOR_DISPLAY,
-                    mInputCaptureCallback
+                    mInputCaptureCallback,
                 )
             if (r != CarInputManager.INPUT_CAPTURE_RESPONSE_SUCCEEDED) {
                 Log.e(TAG, "Failed to capture InputEvent on Cluster: r=$r")
@@ -219,7 +217,7 @@ class MainActivity : ComponentActivity() {
                                 sendDocumentUpdated(docId.id, ByteString.copyFrom(content))
                             }
                         }
-                    }
+                    },
                 )
 
             doc =
@@ -255,15 +253,16 @@ class MainActivity : ComponentActivity() {
                             getString(R.string.har_ip),
                             resources.getInteger(R.integer.har_port),
                             getTlsChannelCredentials(),
-                            lifecycleScope
+                            lifecycleScope,
                         )
                     1 ->
                         HarrySocketClient(
                             getString(R.string.har_ip),
                             resources.getInteger(R.integer.har_port),
-                            lifecycleScope
+                            lifecycleScope,
                         )
                     2 -> HarrySdvRpcClient.create(this, getTlsChannelCredentials(), lifecycleScope)
+                    3 -> HarrySdvGatewayClient(lifecycleScope)
                     else -> {
                         Log.w(TAG, "Unexpected har_client_type=$harClientType.")
                         null
@@ -283,8 +282,10 @@ class MainActivity : ComponentActivity() {
         // The Light/Dark mode override
         val mode = remember { mutableStateOf(States.VariableMode.Dark) }
         // Currently selected locale.
-        val locale = remember(ConfigurationCompat.getLocales(localConfigs)) { mutableStateOf(
-            ConfigurationCompat.getLocales(localConfigs)[0]) }
+        val locale =
+            remember(ConfigurationCompat.getLocales(localConfigs)) {
+                mutableStateOf(ConfigurationCompat.getLocales(localConfigs)[0])
+            }
         // Transition animation easing curve
         val animationEasingCurve = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
         // Animation duration in milliseconds
@@ -305,16 +306,15 @@ class MainActivity : ComponentActivity() {
         CompositionLocalProvider(
             LocalDesignDocSettings provides
                 DesignDocSettings(
-                    useSquoosh = true,
                     customVariantTransition = { context ->
                         SmartAnimateTransition(
                             tween(
                                 durationMillis = animationDuration,
                                 easing = animationEasingCurve,
                             ),
-                            delayMillis = animationDelay
+                            delayMillis = animationDelay,
                         )
-                    }
+                    },
                 )
         ) {
             DesignVariableCollection(theme.value.themeName) {
@@ -333,7 +333,7 @@ class MainActivity : ComponentActivity() {
             Log.i(
                 TAG,
                 "Sending Design token update to harry " +
-                    "Theme: ${theme.value.themeName} Mode: ${mode.value.name} "
+                    "Theme: ${theme.value.themeName} Mode: ${mode.value.name} ",
             )
             harryClient?.designTokenUpdate(theme.value.themeName, mode.value.name)
         }
@@ -437,7 +437,7 @@ class MainActivity : ComponentActivity() {
                 proxyServiceIntent,
                 userProxyServiceConnection,
                 Context.BIND_AUTO_CREATE,
-                UserHandle.of(userId)
+                UserHandle.of(userId),
             )
         ) {
             userConnectionMap[userId] = userProxyServiceConnection
@@ -504,10 +504,7 @@ class MainActivity : ComponentActivity() {
 
     private val mInputCaptureCallback: CarInputCaptureCallback =
         object : CarInputCaptureCallback {
-            override fun onKeyEvents(
-                targetDisplayType: Int,
-                keyEvents: List<KeyEvent>,
-            ) {
+            override fun onKeyEvents(targetDisplayType: Int, keyEvents: List<KeyEvent>) {
                 Log.d(TAG, "CarInputCaptureCallback.onKeyEvents")
                 keyEvents.forEach { keyEvent: KeyEvent -> onKeyEvent(keyEvent) }
             }
