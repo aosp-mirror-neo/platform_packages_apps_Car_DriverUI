@@ -1,5 +1,5 @@
 /*
- * Copyright 2024 The Android Open Source Project
+ * Copyright 2025 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,22 +14,18 @@
  * limitations under the License.
  */
 
-package com.android.car.driverui;
+package com.android.car.driverui.telephony
 
-// Phone data
-parcelable PhoneData {
-  // TelephonyManager CALL_STATE
-  int callState;
+import com.android.car.telephony.calling.InCallServiceManager
 
-  // Timestamp - when the call state changed to CALL_STATE_OFFHOOK
-  long  connectTimeMillis;
+object InCallServiceManagerProvider {
 
-  // Caller phone number
-  String phoneNumber;
+    private val sInstance: InCallServiceManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        InCallServiceManager()
+    }
 
-  // Caller name
-  String callerName;
-
-  // Caller Avatar URI
-  String callerAvatarUri;
+    // Creates a singleton instance of [InCallServiceManager].
+    fun get(): InCallServiceManager {
+        return sInstance
+    }
 }

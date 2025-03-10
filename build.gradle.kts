@@ -89,7 +89,8 @@ android {
             }
         }
     }
-
+    // Update signingConfigs.getName("platformAosp") below or change flavor to platformRelease
+    // to test DriverUI on Cuttlefish
     buildTypes { getByName("debug") { signingConfig = signingConfigs.getByName("debug") } }
 
     buildFeatures {

@@ -32,6 +32,7 @@ import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.UserHandle
+import android.telecom.Call
 import android.telephony.TelephonyManager
 import android.util.Log
 import android.view.SurfaceView
@@ -58,7 +59,6 @@ import com.android.car.driverui.DateTimeViewModel
 import com.android.car.driverui.LongValueRGBEncoder
 import com.android.car.driverui.MainActivity
 import com.android.car.driverui.MediaData
-import com.android.car.driverui.PhoneData
 import com.android.car.driverui.R
 import com.android.car.driverui.SelfRefreshDescriptionLiveData
 import com.android.car.driverui.appcard.AppCardPresenter
@@ -74,6 +74,7 @@ import com.android.car.driverui.figma.common.States.PhoneCallState
 import com.android.car.driverui.figma.common.States.ViewMode
 import com.android.car.driverui.figma.common.States.WeatherState
 import com.android.car.driverui.figma.common.VirtualDisplay
+import com.android.car.driverui.telephony.CallData
 import com.android.designcompose.ComponentReplacementContext
 import com.android.designcompose.DesignComposeCallbacks
 import com.android.designcompose.DesignDocOverride
@@ -112,7 +113,7 @@ class Cluster(
 ) {
     private var maps: VirtualDisplay? = null
     val mediaDataMutableState: MutableState<MediaData?> = mutableStateOf(null)
-    val phoneDataMutableState: MutableState<PhoneData?> = mutableStateOf(null)
+    val phoneDataMutableState: MutableState<CallData?> = mutableStateOf(null)
     private lateinit var currentStateFun: ((States.DistantDisplayState) -> Unit)
     private var distantDisplayView: DistantDisplayView? = null
     private var receiver: BroadcastReceiver? = null
@@ -292,7 +293,7 @@ class Cluster(
         }
     }
 
-    fun setPhoneData(data: PhoneData?) {
+    fun setPhoneData(data: CallData?) {
         phoneDataMutableState.value = data
     }
 
@@ -359,16 +360,16 @@ class Cluster(
         val mediaData: MediaData? = mediaDataMutableState.value
         var audioState = mediaData?.let { States.AudioState.Media } ?: States.AudioState.NoAudio
 
-        val phoneData: PhoneData? = phoneDataMutableState.value
-        val telephonyState = phoneData?.callState ?: TelephonyManager.CALL_STATE_IDLE
+        val callData: CallData? = phoneDataMutableState.value
+        val callState = callData?.state ?: Call.STATE_DISCONNECTED
         var phoneCallState: PhoneCallState
 
-        when (telephonyState) {
-            TelephonyManager.CALL_STATE_RINGING -> {
+        when (callState) {
+            Call.STATE_RINGING -> {
                 audioState = States.AudioState.IncomingCall
                 phoneCallState = PhoneCallState.incoming
             }
-            TelephonyManager.CALL_STATE_OFFHOOK -> {
+            Call.STATE_ACTIVE -> {
                 audioState = States.AudioState.EstablishedCall
                 phoneCallState = PhoneCallState.incall
             }
@@ -377,8 +378,8 @@ class Cluster(
                 phoneCallState = PhoneCallState.nocall
             }
         }
-
-        val hasActivePhoneCall = telephonyState != TelephonyManager.CALL_STATE_IDLE
+        Log.d(TAG, "Call state in cluster: $callState")
+        val hasActivePhoneCall = callState != Call.STATE_DISCONNECTED
 
         // Initial panel states logic.
         // DriverUI mostly will use Panel2(right most panel), other two panels will be
@@ -499,13 +500,13 @@ class Cluster(
                 mediaSourceIcon = mediaData?.sourceIcon,
                 mediaElapsedTime = mediaData?.elapsedTime ?: "",
                 mediaProgress = mediaProgressState,
-                phoneCallerName = phoneData?.callerName ?: "",
-                phoneCallerNumber = phoneData?.phoneNumber ?: "",
+                phoneCallerName = callData?.callerName ?: "",
+                phoneCallerNumber = callData?.phoneNumber ?: "",
                 phoneState = phoneCallState,
                 distantDisplayState = ddState,
                 phoneCallerImage = { ctx ->
                     AsyncImage(
-                        model = phoneData?.callerAvatarUri ?: "",
+                        model = callData?.callerAvatarUri ?: "",
                         placeholder =
                             painterResource(
                                 id = R.drawable.product_logo_avatar_anonymous_color_120
@@ -520,7 +521,7 @@ class Cluster(
                 },
                 phoneCallConnectTime =
                     SelfRefreshDescriptionLiveData.formatCallDuration(
-                        phoneData?.connectTimeMillis ?: 0
+                        callData?.duration ?: 0
                     ),
                 temp = "${vehicleState.outsideTemperature.value.roundToInt()}",
                 tempUnit = getTemperatureUnit(application, vehicleState.temperatureUnits.value),
