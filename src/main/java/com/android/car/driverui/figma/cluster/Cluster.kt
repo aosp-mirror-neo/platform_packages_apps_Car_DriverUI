@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.livedata.observeAsState
@@ -407,8 +408,8 @@ class Cluster(
 
         currentStateFun = setDDState
 
-        receiver = remember {
-            object : BroadcastReceiver() {
+        LaunchedEffect(Unit) {
+            receiver = object : BroadcastReceiver() {
                 override fun onReceive(p0: Context?, intent: Intent?) {
                     val moveData: String = intent?.getStringExtra("move").toString()
                     when (moveData) {
@@ -441,9 +442,7 @@ class Cluster(
                     }
                 }
             }
-        }
-        if (loadDistantDisplayView) {
-            remember {
+            if (loadDistantDisplayView) {
                 registerCustomKeyEventBroadcastReceiver(appContext, receiver as BroadcastReceiver)
             }
         }
