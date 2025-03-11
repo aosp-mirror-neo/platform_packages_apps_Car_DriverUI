@@ -262,7 +262,7 @@ class MainActivity : ComponentActivity() {
                             lifecycleScope,
                         )
                     2 -> HarrySdvRpcClient.create(this, getTlsChannelCredentials(), lifecycleScope)
-                    3 -> HarrySdvGatewayClient(lifecycleScope)
+                    3 -> HarrySdvGatewayClient(this, lifecycleScope)
                     else -> {
                         Log.w(TAG, "Unexpected har_client_type=$harClientType.")
                         null
