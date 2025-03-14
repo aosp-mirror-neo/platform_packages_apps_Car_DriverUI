@@ -79,7 +79,9 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
                     stub!!.documentSwitched(
                         DocumentSwitchedRequest.newBuilder().setDocumentId(docId).build()
                     )
-                Log.i(TAG, "documentSwitched: response $response")
+                if (Log.isLoggable(TAG, Log.DEBUG)) {
+                    Log.d(TAG, "documentSwitched: response $response")
+                }
             } catch (e: StatusException) {
                 Log.e(TAG, "documentSwitched: error: $e")
             }
@@ -99,7 +101,9 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
                     } else {
                         documentUpdatedUnary(docId, serializedDocument)
                     }
-                Log.i(TAG, "documentUpdated: response $response")
+                if (Log.isLoggable(TAG, Log.DEBUG)) {
+                    Log.d(TAG, "documentUpdated: response $response")
+                }
             } catch (e: StatusException) {
                 Log.e(TAG, "documentUpdated: error: $e")
             }
@@ -166,7 +170,9 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
                             .setVariableMode(variableMode)
                             .build()
                     )
-                Log.i(TAG, "designTokenUpdate: response $response")
+                if (Log.isLoggable(TAG, Log.DEBUG)) {
+                    Log.d(TAG, "designTokenUpdate: response $response")
+                }
             } catch (e: StatusException) {
                 Log.e(TAG, "designTokenUpdate: error: $e")
             }
@@ -184,7 +190,9 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
                     stub!!.localeUpdate(
                         LocaleUpdateRequest.newBuilder().setLanguageTag(languageTag).build()
                     )
-                Log.i(TAG, "localeUpdate: response $response")
+                if (Log.isLoggable(TAG, Log.DEBUG)) {
+                    Log.d(TAG, "localeUpdate: response $response")
+                }
             } catch (e: StatusException) {
                 Log.e(TAG, "localeUpdate: error: $e")
             }
@@ -203,7 +211,7 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
                 sdvGatewayClient?.initComms(SDV_SERVICE_BUNDLE_NAME)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "initComms Exception: ${e}.  Cause: ${e.cause}")
+            Log.e(TAG, "SdvGatewayClient initComms exception: ${e}.  Cause: ${e.cause}")
             return
         }
 
@@ -232,19 +240,21 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
             if (channel != null) {
                 stub = DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub(channel!!)
 
+                Log.i(TAG, "SdvGatewayClient initialized successfully")
+
                 // Shutdown the channel after the coroutineScope is cancelled
                 coroutineScope.launch {
                     try {
                         awaitCancellation()
                     } finally {
-                        Log.i(TAG, "Shutting down HarrySdvGatewayClient channel")
+                        Log.i(TAG, "Shutting down SdvGatewayClient channel")
                         channel!!.shutdown()
                     }
                 }
             } else {
                 Log.e(
                     TAG,
-                    "Could not connect to the server after $SERVICE_CONNECT_MAX_RETRIES attempts.",
+                    "SdvGatewayClient failed to connect to the server after $SERVICE_CONNECT_MAX_RETRIES attempts.",
                 )
             }
         }
