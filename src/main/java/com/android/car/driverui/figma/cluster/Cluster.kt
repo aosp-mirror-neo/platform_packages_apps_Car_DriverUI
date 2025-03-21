@@ -328,7 +328,11 @@ class Cluster(
         val gearSelection = vehicleState.gearSelection.value
         Log.i(TAG, "Gear selection: $gearSelection")
 
-        val navEnabled = vehicleState.navigationStateEnabled.value
+        //TODO(b/390359638): Temporarily disabled navigation state till we enable navigation feature
+        // in Cluster with SDK35
+        // val navEnabled = vehicleState.navigationStateEnabled.value
+        val navEnabled = false
+
         val rangeUnits = vehicleState.distanceUnit.getDistanceDisplayUnitString()
         val rangeRemaining =
             when (vehicleState.distanceUnit.value) {
