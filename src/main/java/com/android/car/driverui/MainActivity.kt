@@ -66,6 +66,9 @@ import com.android.car.driverui.appcard.AppCardServiceManager
 import com.android.car.driverui.appcard.AppCardViewModel
 import com.android.car.driverui.figma.cluster.Cluster
 import com.android.car.driverui.figma.common.States
+import com.android.car.driverui.telephony.ClusterCallDataViewModel
+import com.android.car.driverui.telephony.InCallServiceManagerProvider
+import com.android.car.telephony.calling.InCallServiceManager.PROPERTY_IN_CALL_SERVICE
 import com.android.designcompose.DesignComposeCallbacks
 import com.android.designcompose.DesignDocSettings
 import com.android.designcompose.DesignSettings
@@ -78,11 +81,14 @@ import com.google.protobuf.ByteString
 import io.grpc.ChannelCredentials
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.beans.PropertyChangeEvent
+import java.beans.PropertyChangeListener
 
 class MainActivity : ComponentActivity() {
     private lateinit var clusterViewModel: ClusterViewModel
     private lateinit var dateTimeViewModel: DateTimeViewModel
     private lateinit var appCardViewModel: AppCardViewModel
+    private lateinit var clusterCallDataViewModel: ClusterCallDataViewModel
 
     private var heartbeatLiveData: HeartbeatLiveData? = null
     private var harryClient: HarryClient? = null
@@ -109,11 +115,6 @@ class MainActivity : ComponentActivity() {
         object : IUserProxyServiceCallback.Stub() {
             override fun onMediaDataUpdated(data: MediaData?) {
                 doc!!.setMediaData(data)
-            }
-
-            override fun onPhoneDataUpdated(data: PhoneData?) {
-                Log.i(TAG, "onPhoneDataUpdated phNumber: ${data?.phoneNumber}")
-                doc!!.setPhoneData(data)
             }
         }
 
@@ -192,6 +193,7 @@ class MainActivity : ComponentActivity() {
             inputMethodManager = getSystemService(InputMethodManager::class.java)
             clusterViewModel = ViewModelProvider(this)[ClusterViewModel::class.java]
             dateTimeViewModel = ViewModelProvider(this)[DateTimeViewModel::class.java]
+            clusterCallDataViewModel = ViewModelProvider(this)[ClusterCallDataViewModel::class.java]
 
             val designComposeCallbacks =
                 DesignComposeCallbacks(
@@ -359,13 +361,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-
+        observeCallData()
         window.setDecorFitsSystemWindows(false)
         val controller = window.insetsController
         if (controller != null) {
             controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
             controller.systemBarsBehavior =
                 WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    private fun observeCallData() {
+        clusterCallDataViewModel.callData.observe(this) { callData ->
+                doc?.setPhoneData(callData)
         }
     }
 
