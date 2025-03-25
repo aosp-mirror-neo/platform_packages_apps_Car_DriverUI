@@ -16,15 +16,13 @@
 
 package com.android.car.driverui.telephony
 
-import android.telecom.Call
 import android.telecom.InCallService
-import android.util.Log
 import com.android.car.telephony.calling.SimpleInCallServiceImpl
 
 /**
- * Implementation of [InCallService], an [android.telecom] service which must be
- * implemented by an app that wishes to provide functionality for managing phone calls. This service
- * is bound by Android telecom and [com.android.car.carlauncher.homescreen.audio.InCallViewModel].
+ * Implementation of [InCallService], an [android.telecom] service which must be implemented by an
+ * app that wishes to provide functionality for managing phone calls. This service is bound by
+ * Android telecom and [com.android.car.carlauncher.homescreen.audio.InCallViewModel].
  * [SimpleInCallServiceImpl] provides an interface for call state callbacks which can be used
  * together with [com.android.car.telephony.calling.InCallModel] to ensure call model consistency
  * between all apps that use these classes.

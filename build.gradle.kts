@@ -27,9 +27,7 @@ plugins {
     alias(libs.plugins.designcompose)
 }
 
-aaosAppsBuildCfg {
-    jdkToolchain.set(17)
-}
+aaosAppsBuildCfg { jdkToolchain.set(17) }
 
 // Protobuf generator
 protobuf {
@@ -98,7 +96,6 @@ android {
         viewBinding = true
         aidl = true
     }
-
 }
 
 dependencies {

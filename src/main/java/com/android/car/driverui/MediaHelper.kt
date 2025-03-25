@@ -68,7 +68,7 @@ class MediaHelper(lifecycleOwner: LifecycleOwner, application: Application) {
                     drawable.draw(c)
                     setBitmap(buffer)
                 }
-            }
+            },
         )
 
     private fun drawableToBitmap(drawable: Drawable): Bitmap {
@@ -83,13 +83,13 @@ class MediaHelper(lifecycleOwner: LifecycleOwner, application: Application) {
                 Bitmap.createBitmap(
                     1,
                     1,
-                    Bitmap.Config.ARGB_8888
+                    Bitmap.Config.ARGB_8888,
                 ) // Single color bitmap will be created of 1x1 pixel
             } else {
                 Bitmap.createBitmap(
                     drawable.intrinsicWidth,
                     drawable.intrinsicHeight,
-                    Bitmap.Config.ARGB_8888
+                    Bitmap.Config.ARGB_8888,
                 )
             }
         val canvas = Canvas(bitmap)

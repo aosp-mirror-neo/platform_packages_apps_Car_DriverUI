@@ -52,7 +52,7 @@ class SdvConnectionManager private constructor() {
     external fun nativeInitSdvComms(
         identityKey: ByteArray,
         packageName: String,
-        appName: String
+        appName: String,
     ): ByteArray
 
     /**

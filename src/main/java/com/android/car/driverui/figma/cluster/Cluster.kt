@@ -33,7 +33,6 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.UserHandle
 import android.telecom.Call
-import android.telephony.TelephonyManager
 import android.util.Log
 import android.view.SurfaceView
 import android.view.View
@@ -261,7 +260,7 @@ class Cluster(
 
             // Data encoded in pixels
             @Design(node = "#android/encoded-data")
-            encodedData:  (ImageReplacementContext) -> Bitmap?,
+            encodedData: (ImageReplacementContext) -> Bitmap?,
 
             // heartbeat
             @DesignVariant(property = "#heartbeat") heartbeatState: HeartbeatState,
@@ -329,7 +328,8 @@ class Cluster(
         val gearSelection = vehicleState.gearSelection.value
         Log.i(TAG, "Gear selection: $gearSelection")
 
-        //TODO(b/390359638): Temporarily disabled navigation state till we enable navigation feature
+        // TODO(b/390359638): Temporarily disabled navigation state till we enable navigation
+        // feature
         // in Cluster with SDK35
         // val navEnabled = vehicleState.navigationStateEnabled.value
         val navEnabled = false
@@ -414,39 +414,40 @@ class Cluster(
         currentStateFun = setDDState
 
         LaunchedEffect(Unit) {
-            receiver = object : BroadcastReceiver() {
-                override fun onReceive(p0: Context?, intent: Intent?) {
-                    val moveData: String = intent?.getStringExtra("move").toString()
-                    when (moveData) {
-                        "default" -> {
-                            currentStateFun(States.DistantDisplayState.default)
-                            Log.d(TAG, " changing state to default :")
+            receiver =
+                object : BroadcastReceiver() {
+                    override fun onReceive(p0: Context?, intent: Intent?) {
+                        val moveData: String = intent?.getStringExtra("move").toString()
+                        when (moveData) {
+                            "default" -> {
+                                currentStateFun(States.DistantDisplayState.default)
+                                Log.d(TAG, " changing state to default :")
+                            }
+                            "right" -> {
+                                currentStateFun(States.DistantDisplayState.dd_right)
+                                Log.d(TAG, " changing state to dd_right :")
+                            }
+                            "center" -> {
+                                currentStateFun(States.DistantDisplayState.dd_center)
+                                Log.d(TAG, " changing state to dd_center :")
+                            }
+                            "nav" -> {
+                                currentStateFun(States.DistantDisplayState.dd_nav)
+                                Log.d(TAG, " changing state to dd_nav :")
+                            }
                         }
-                        "right" -> {
-                            currentStateFun(States.DistantDisplayState.dd_right)
-                            Log.d(TAG, " changing state to dd_right :")
-                        }
-                        "center" -> {
-                            currentStateFun(States.DistantDisplayState.dd_center)
-                            Log.d(TAG, " changing state to dd_center :")
-                        }
-                        "nav" -> {
-                            currentStateFun(States.DistantDisplayState.dd_nav)
-                            Log.d(TAG, " changing state to dd_nav :")
-                        }
-                    }
-                    val keyEvent: String =
-                        intent?.getStringExtra("NOTIFY_DRIVER_UI_EXTRA_KEY").toString()
-                    when (keyEvent) {
-                        "WIDGET_MODE" -> {
-                            appCardViewModel.shiftAppCards()
-                        }
-                        "MOVE_NAV_VIEW" -> {
-                            currentStateFun(States.DistantDisplayState.dd_nav)
+                        val keyEvent: String =
+                            intent?.getStringExtra("NOTIFY_DRIVER_UI_EXTRA_KEY").toString()
+                        when (keyEvent) {
+                            "WIDGET_MODE" -> {
+                                appCardViewModel.shiftAppCards()
+                            }
+                            "MOVE_NAV_VIEW" -> {
+                                currentStateFun(States.DistantDisplayState.dd_nav)
+                            }
                         }
                     }
                 }
-            }
             if (loadDistantDisplayView) {
                 registerCustomKeyEventBroadcastReceiver(appContext, receiver as BroadcastReceiver)
             }
@@ -524,9 +525,7 @@ class Cluster(
                     )
                 },
                 phoneCallConnectTime =
-                    SelfRefreshDescriptionLiveData.formatCallDuration(
-                        callData?.duration ?: 0
-                    ),
+                    SelfRefreshDescriptionLiveData.formatCallDuration(callData?.duration ?: 0),
                 temp = "${vehicleState.outsideTemperature.value.roundToInt()}",
                 tempUnit = getTemperatureUnit(application, vehicleState.temperatureUnits.value),
                 weatherState = WeatherState.clear_sky_day,

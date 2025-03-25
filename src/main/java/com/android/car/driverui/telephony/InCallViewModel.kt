@@ -17,23 +17,17 @@
 package com.android.car.driverui.telephony
 
 import android.app.Application
-import android.net.Uri
 import android.os.Build
 import android.os.CountDownTimer
 import android.telecom.Call
-import android.util.Log
-import androidx.annotation.RequiresApi
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.android.car.telephony.calling.CallComparator
 import com.android.car.telephony.calling.InCallModel
-import com.android.car.telephony.calling.SimpleInCallServiceImpl
 import com.google.protobuf.duration
-import java.time.Duration
-import java.util.concurrent.TimeUnit
 
-class ClusterCallDataViewModel(application: Application): AndroidViewModel(application) {
+class ClusterCallDataViewModel(application: Application) : AndroidViewModel(application) {
 
     private var inCallModel: InCallModel
     private val _callData = MutableLiveData<CallData?>(null)
@@ -63,7 +57,7 @@ class ClusterCallDataViewModel(application: Application): AndroidViewModel(appli
                         isRinging = false,
                         isConnected = true,
                         callerName = callerName,
-                        callerAvatarUri = callerAvatarUri
+                        callerAvatarUri = callerAvatarUri,
                     )
                 )
                 startLocalCallTimer()
@@ -92,7 +86,7 @@ class ClusterCallDataViewModel(application: Application): AndroidViewModel(appli
                         isRinging = false,
                         isConnected = true,
                         callerName = callerName,
-                        callerAvatarUri = callerAvatarUri
+                        callerAvatarUri = callerAvatarUri,
                     )
                 )
             }
@@ -102,9 +96,8 @@ class ClusterCallDataViewModel(application: Application): AndroidViewModel(appli
             // If there is an active call, update it's duration with local timer.
             _callData.value?.let { callData ->
                 if (callData.isConnected) {
-                    _callData.postValue(callData.copy(duration =  callDuration))
+                    _callData.postValue(callData.copy(duration = callDuration))
                 }
-
             }
         }
     }
@@ -146,5 +139,5 @@ data class CallData(
     var isRinging: Boolean,
     var isConnected: Boolean,
     var callerAvatarUri: String? = null,
-    var callerName: String? = null
+    var callerName: String? = null,
 )

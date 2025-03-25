@@ -92,7 +92,7 @@ constructor(
                         "onDisplayAdded: displayID: " +
                             displayId +
                             " does not match VirtualDisplay ID: " +
-                            virtualDisplayId
+                            virtualDisplayId,
                     )
                 }
             }
@@ -109,7 +109,7 @@ constructor(
                         "onDisplayRemoved: displayID: " +
                             displayId +
                             " does not match registered VirtualDisplay ID: " +
-                            mRegisteredDisplayId
+                            mRegisteredDisplayId,
                     )
                 }
             }
@@ -149,7 +149,7 @@ constructor(
                         ", width=" +
                         width +
                         ", height=" +
-                        height
+                        height,
                 )
                 if (mVirtualDisplay == null) {
                     Log.i(TAG, "surfaceChanged(): creating new VirtualDisplay ")
@@ -172,7 +172,7 @@ constructor(
                         holder +
                         ", detaching surface from" +
                         " display, surface: " +
-                        holder.surface
+                        holder.surface,
                 )
                 mVirtualDisplay?.surface = null
                 // detaching surface is similar to turning off the display
@@ -206,7 +206,7 @@ constructor(
             DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_SECURE,
             displayCallback,
-            null
+            null,
         )
     }
 

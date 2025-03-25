@@ -112,7 +112,7 @@ class SelfRefreshDescriptionLiveData(
 
     companion object {
         fun formatCallDuration(connectTime: Long): String {
-            return DateUtils.formatElapsedTime(connectTime/1000)
+            return DateUtils.formatElapsedTime(connectTime / 1000)
         }
     }
 }

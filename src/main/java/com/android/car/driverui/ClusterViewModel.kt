@@ -48,7 +48,7 @@ class ClusterViewModel(application: Application) : AndroidViewModel(application)
     fun registerAppFocusListener() {
         mCarAppFocusManager?.addFocusListener(
             { _: Int, active: Boolean -> setNavigationFocus(active) },
-            CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION
+            CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION,
         )
     }
 
@@ -59,7 +59,7 @@ class ClusterViewModel(application: Application) : AndroidViewModel(application)
                 mCarPropertyManager?.registerCallback(
                     mCarPropertyEventCallback,
                     sensor.propertyId,
-                    sensor.changeMode
+                    sensor.changeMode,
                 )
             } catch (ex: SecurityException) {
                 Log.e(
@@ -68,7 +68,7 @@ class ClusterViewModel(application: Application) : AndroidViewModel(application)
                         sensor.propertyId +
                         " sensors: " +
                         sensors.getSensorsForPropertyId(sensor.propertyId)),
-                    ex
+                    ex,
                 )
             } catch (ex: IllegalArgumentException) {
                 Log.e(
@@ -77,7 +77,7 @@ class ClusterViewModel(application: Application) : AndroidViewModel(application)
                         sensor.propertyId +
                         " sensors: " +
                         sensors.getSensorsForPropertyId(sensor.propertyId)),
-                    ex
+                    ex,
                 )
             }
         }
@@ -188,9 +188,8 @@ class ClusterViewModel(application: Application) : AndroidViewModel(application)
             try {
                 return mCarPropertyManager?.getFloatProperty(
                     VehiclePropertyIds.INFO_EV_BATTERY_CAPACITY,
-                    VehicleAreaType.VEHICLE_AREA_TYPE_GLOBAL
-                )
-                    ?: 0F
+                    VehicleAreaType.VEHICLE_AREA_TYPE_GLOBAL,
+                ) ?: 0F
             } catch (ex: IllegalArgumentException) {
                 Log.w(TAG, "INFO_EV_BATTERY_CAPACITY not supported.  Returning 0.")
                 return 0F

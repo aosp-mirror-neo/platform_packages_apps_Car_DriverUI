@@ -20,7 +20,6 @@ import android.app.Application
 import android.car.CarAppFocusManager
 import android.content.Context
 import android.telecom.Call
-import android.telephony.TelephonyManager
 import com.android.car.driverui.appcard.AppCardPresenter
 import com.android.car.driverui.appcard.AppCardViewModel
 import com.android.car.driverui.figma.cluster.Cluster
@@ -70,7 +69,7 @@ class ClusterTest {
                 designDocId,
                 appContext,
                 appCardPresenter,
-                encodeDataInPixels = false
+                encodeDataInPixels = false,
             )
     }
 
@@ -132,7 +131,7 @@ class ClusterTest {
             isRinging = false,
             isConnected = true,
             callerName = "Caller",
-            callerAvatarUri = ""
+            callerAvatarUri = "",
         )
     }
 

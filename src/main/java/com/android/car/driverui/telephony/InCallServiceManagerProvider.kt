@@ -20,9 +20,8 @@ import com.android.car.telephony.calling.InCallServiceManager
 
 object InCallServiceManagerProvider {
 
-    private val sInstance: InCallServiceManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        InCallServiceManager()
-    }
+    private val sInstance: InCallServiceManager by
+        lazy(LazyThreadSafetyMode.SYNCHRONIZED) { InCallServiceManager() }
 
     // Creates a singleton instance of [InCallServiceManager].
     fun get(): InCallServiceManager {

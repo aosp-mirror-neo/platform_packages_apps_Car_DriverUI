@@ -67,8 +67,6 @@ import com.android.car.driverui.appcard.AppCardViewModel
 import com.android.car.driverui.figma.cluster.Cluster
 import com.android.car.driverui.figma.common.States
 import com.android.car.driverui.telephony.ClusterCallDataViewModel
-import com.android.car.driverui.telephony.InCallServiceManagerProvider
-import com.android.car.telephony.calling.InCallServiceManager.PROPERTY_IN_CALL_SERVICE
 import com.android.designcompose.DesignComposeCallbacks
 import com.android.designcompose.DesignDocSettings
 import com.android.designcompose.DesignSettings
@@ -81,8 +79,6 @@ import com.google.protobuf.ByteString
 import io.grpc.ChannelCredentials
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.beans.PropertyChangeEvent
-import java.beans.PropertyChangeListener
 
 class MainActivity : ComponentActivity() {
     private lateinit var clusterViewModel: ClusterViewModel
@@ -316,7 +312,7 @@ class MainActivity : ComponentActivity() {
                             ),
                             delayMillis = animationDelay,
                         )
-                    },
+                    }
                 )
         ) {
             DesignVariableCollection(theme.value.themeName) {
@@ -372,9 +368,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun observeCallData() {
-        clusterCallDataViewModel.callData.observe(this) { callData ->
-                doc?.setPhoneData(callData)
-        }
+        clusterCallDataViewModel.callData.observe(this) { callData -> doc?.setPhoneData(callData) }
     }
 
     private inner class UserReceiver : BroadcastReceiver() {
