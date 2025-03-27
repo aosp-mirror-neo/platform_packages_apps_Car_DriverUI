@@ -13,14 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 syntax = "proto3";
 
 option java_multiple_files = true;
 option java_package = "com.google.displaysafety.harry";
 option java_outer_classname = "HarryProto";
 
-package displaysafety.harry;
+package com.sdv.google.display_safety;
 
 // Heartbeat request.
 message HeartbeatRequest {
@@ -32,6 +31,7 @@ message HeartbeatRequest {
     SOURCE_UNKNOWN = 0;
     SOURCE_ANDROID = 1;
     SOURCE_INSTRUMENT_CLUSTER = 2;
+    SOURCE_CAMERA_SERVICE = 3;
   }
   Source source = 2;
 }
@@ -71,6 +71,10 @@ message DocumentUpdatedRequest {
   //
   // This is in the same format that is serialized to disk by the
   // Automotive Design for Compose SDK.
+  //
+  // When used in a streaming request RPC, this contains only a
+  // part of the document.  The server assembles the final document
+  // from these chunks.
   bytes serialized_document = 2;
 }
 
@@ -144,16 +148,22 @@ message HarryResponse {
   }
 }
 
-service HarryService {
-  rpc Handle(HarryRequest) returns (HarryResponse) {}
-}
-
-service HarryGrpcService {
+service DriverUIService {
+  // Heartbeat.
   rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse) {}
+
+  // Document switched in the DriverUI.
   rpc DocumentSwitched(DocumentSwitchedRequest) returns (DocumentSwitchedResponse) {}
+
+  // Document updated in the DriverUI.  Unary RPC.
   rpc DocumentUpdated(DocumentUpdatedRequest) returns (DocumentUpdatedResponse) {}
 
-  /// Request for Harry to change what design tokens are used.
+  // Document updated in the DriverUI.  Requests are streamed with each request
+  // containing a part of the document and the entire document is assembled from these
+  // chunks by the server.
+  rpc DocumentUpdatedStreaming(stream DocumentUpdatedRequest) returns (DocumentUpdatedResponse) {}
+
+  /// Request for Harry to change design tokens.
   rpc DesignTokenUpdate(DesignTokenUpdateRequest) returns (DesignTokenUpdateResponse) {}
 
   // Request to change the current locale used in Harry.

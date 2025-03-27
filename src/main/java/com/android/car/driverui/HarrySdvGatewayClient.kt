@@ -1,0 +1,275 @@
+/*
+ * Copyright 2024 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.car.driverui
+
+import android.os.SystemClock
+import android.util.Log
+import com.google.displaysafety.harry.DesignTokenUpdateRequest
+import com.google.displaysafety.harry.DocumentSwitchedRequest
+import com.google.displaysafety.harry.DocumentUpdatedRequest
+import com.google.displaysafety.harry.DocumentUpdatedResponse
+import com.google.displaysafety.harry.DriverUIServiceGrpcKt
+import com.google.displaysafety.harry.HeartbeatRequest
+import com.google.displaysafety.harry.LocaleUpdateRequest
+import com.google.protobuf.ByteString
+import google.sdv.gateway.client.SdvGatewayClient
+import io.grpc.ManagedChannel
+import io.grpc.StatusException
+import kotlin.time.DurationUnit
+import kotlin.time.toDuration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+
+// SDVGateway based implementation of {@link HarryClient}.
+class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryClient {
+
+    private var channel: ManagedChannel? = null
+    private var stub: DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub? = null
+
+    override fun heartbeat() {
+        if (!checkStub()) {
+            Log.e(TAG, "heartbeat: invalid stub")
+            return
+        }
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val response =
+                    stub!!.heartbeat(
+                        HeartbeatRequest.newBuilder()
+                            .setUptime(SystemClock.uptimeMillis())
+                            .setSource(HeartbeatRequest.Source.SOURCE_INSTRUMENT_CLUSTER)
+                            .build()
+                    )
+                if (Log.isLoggable(TAG, Log.DEBUG)) {
+                    Log.d(TAG, "heartbeat: response $response")
+                }
+            } catch (e: StatusException) {
+                Log.e(TAG, "heartbeat: error: $e")
+            }
+        }
+    }
+
+    override fun documentSwitched(docId: String) {
+        if (!checkStub()) {
+            Log.e(TAG, "documentSwitched: invalid stub")
+            return
+        }
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val response =
+                    stub!!.documentSwitched(
+                        DocumentSwitchedRequest.newBuilder().setDocumentId(docId).build()
+                    )
+                Log.i(TAG, "documentSwitched: response $response")
+            } catch (e: StatusException) {
+                Log.e(TAG, "documentSwitched: error: $e")
+            }
+        }
+    }
+
+    override fun documentUpdated(docId: String, serializedDocument: ByteString) {
+        if (!checkStub()) {
+            Log.e(TAG, "documentUpdated: invalid stub")
+            return
+        }
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val response =
+                    if (ENABLE_DOCUMENT_UPDATED_STREAMING) {
+                        documentUpdatedStreaming(docId, serializedDocument)
+                    } else {
+                        documentUpdatedUnary(docId, serializedDocument)
+                    }
+                Log.i(TAG, "documentUpdated: response $response")
+            } catch (e: StatusException) {
+                Log.e(TAG, "documentUpdated: error: $e")
+            }
+        }
+    }
+
+    private suspend fun documentUpdatedUnary(
+        docId: String,
+        serializedDocument: ByteString,
+    ): DocumentUpdatedResponse {
+        return stub!!.documentUpdated(
+            DocumentUpdatedRequest.newBuilder()
+                .setDocumentId(docId)
+                .setSerializedDocument(serializedDocument)
+                .build()
+        )
+    }
+
+    private suspend fun documentUpdatedStreaming(
+        docId: String,
+        serializedDocument: ByteString,
+    ): DocumentUpdatedResponse {
+        return stub!!.documentUpdatedStreaming(
+            generateDocumentUpdatedStreamingFlow(docId, serializedDocument)
+        )
+    }
+
+    private fun generateDocumentUpdatedStreamingFlow(
+        docId: String,
+        serializedDocument: ByteString,
+    ): Flow<DocumentUpdatedRequest> = flow {
+        var remaining = serializedDocument.size()
+        var curPos = 0
+
+        while (remaining > 0) {
+            val writeSize =
+                if (remaining > DOCUMENT_UPDATED_STREAMING_PAYLOAD_SIZE_BYTES) {
+                    DOCUMENT_UPDATED_STREAMING_PAYLOAD_SIZE_BYTES
+                } else {
+                    remaining
+                }
+            emit(
+                DocumentUpdatedRequest.newBuilder()
+                    .setDocumentId(docId)
+                    .setSerializedDocument(serializedDocument.substring(curPos, curPos + writeSize))
+                    .build()
+            )
+            curPos += writeSize
+            remaining -= writeSize
+        }
+    }
+
+    override fun designTokenUpdate(theme: String, variableMode: String) {
+        if (!checkStub()) {
+            Log.e(TAG, "designTokenUpdate: invalid stub")
+            return
+        }
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val response =
+                    stub!!.designTokenUpdate(
+                        DesignTokenUpdateRequest.newBuilder()
+                            .setTheme(theme)
+                            .setVariableMode(variableMode)
+                            .build()
+                    )
+                Log.i(TAG, "designTokenUpdate: response $response")
+            } catch (e: StatusException) {
+                Log.e(TAG, "designTokenUpdate: error: $e")
+            }
+        }
+    }
+
+    override fun localeUpdate(languageTag: String) {
+        if (!checkStub()) {
+            Log.e(TAG, "localeUpdate: invalid stub")
+            return
+        }
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val response =
+                    stub!!.localeUpdate(
+                        LocaleUpdateRequest.newBuilder().setLanguageTag(languageTag).build()
+                    )
+                Log.i(TAG, "localeUpdate: response $response")
+            } catch (e: StatusException) {
+                Log.e(TAG, "localeUpdate: error: $e")
+            }
+        }
+    }
+
+    private fun checkStub(): Boolean {
+        return (stub != null)
+    }
+
+    private fun createStub() {
+        try {
+            // initComms cannot be called multiple times from the same process.
+            if (sdvGatewayClient == null) {
+                sdvGatewayClient = SdvGatewayClient()
+                sdvGatewayClient?.initComms(SDV_SERVICE_BUNDLE_NAME)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "initComms Exception: ${e}.  Cause: ${e.cause}")
+            return
+        }
+
+        // The DriverUIService may not be ready yet.  Try reconnecting a few times.
+        coroutineScope.launch(Dispatchers.IO) {
+            var tryCount = 0
+            while (tryCount < SERVICE_CONNECT_MAX_RETRIES && channel == null) {
+                try {
+                    channel =
+                        sdvGatewayClient!!.connectToRpcServerByName(
+                            SDV_VM_NAME,
+                            SDV_SERVICE_PACKAGE_NAME,
+                            SDV_SERVICE_BUNDLE_NAME,
+                            SDV_SERVICE_UNIT_NAME,
+                        )
+                } catch (e: Exception) {
+                    Log.i(
+                        TAG,
+                        "tryCount: $tryCount.  Exception while connecting to server: ${e}.  Cause: ${e.cause}",
+                    )
+                    delay(SERVICE_CONNECT_RETRY_DELAY_MS.toDuration(DurationUnit.MILLISECONDS))
+                }
+                tryCount++
+            }
+
+            if (channel != null) {
+                stub = DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub(channel!!)
+
+                // Shutdown the channel after the coroutineScope is cancelled
+                coroutineScope.launch {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        Log.i(TAG, "Shutting down HarrySdvGatewayClient channel")
+                        channel!!.shutdown()
+                    }
+                }
+            } else {
+                Log.e(
+                    TAG,
+                    "Could not connect to the server after $SERVICE_CONNECT_MAX_RETRIES attempts.",
+                )
+            }
+        }
+    }
+
+    init {
+        createStub()
+    }
+
+    companion object {
+        const val TAG = "HarrySdvGatewayClient"
+
+        const val ENABLE_DOCUMENT_UPDATED_STREAMING = false
+        const val DOCUMENT_UPDATED_STREAMING_PAYLOAD_SIZE_BYTES = 4 * 1024 * 1024
+
+        const val SERVICE_CONNECT_MAX_RETRIES = 60
+        const val SERVICE_CONNECT_RETRY_DELAY_MS = 1000L
+
+        // SDV DriverUI Service info
+        const val SDV_VM_NAME = ""
+        const val SDV_SERVICE_PACKAGE_NAME = "com.sdv.google.display_safety"
+        const val SDV_SERVICE_BUNDLE_NAME = "HarSdvServiceBundle"
+        const val SDV_SERVICE_UNIT_NAME = "com-sdv-google-display-safety-driver-ui-service"
+
+        // initComms cannot be called multiple times from the same process.
+        private var sdvGatewayClient: SdvGatewayClient? = null
+    }
+}

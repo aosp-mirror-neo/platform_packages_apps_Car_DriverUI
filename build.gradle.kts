@@ -115,9 +115,11 @@ dependencies {
     // Display Safety proto files
     protobuf(files("proto"))
 
+    // Libraries needed for SDV-Gateway
+    implementation(files("src/main/libs/libsdvgatewayclient-java.jar"))
+
     implementation("androidx.activity:activity-compose:1.7.2")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
-    implementation("androidx.legacy:legacy-support-v4:1.0.0")
     implementation("androidx.lifecycle:lifecycle-service:2.6.1")
     implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.6.1")
     implementation("androidx.compose.material:material")
@@ -164,6 +166,7 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-intents:3.4.0") {
         exclude(group = "org.checkerframework", module = "checker")
     }
+    androidTestImplementation(project(":car-testing-common"))
     androidTestImplementation("org.hamcrest:hamcrest:2.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.3")
     androidTestImplementation("androidx.test:core:1.5.0")
