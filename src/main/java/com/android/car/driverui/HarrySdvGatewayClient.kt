@@ -16,6 +16,7 @@
 
 package com.android.car.driverui
 
+import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.google.displaysafety.harry.DesignTokenUpdateRequest
@@ -40,7 +41,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 
 // SDVGateway based implementation of {@link HarryClient}.
-class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryClient {
+class HarrySdvGatewayClient(
+    private val context: Context,
+    private val coroutineScope: CoroutineScope,
+) : HarryClient {
 
     private var channel: ManagedChannel? = null
     private var stub: DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub? = null
@@ -208,7 +212,7 @@ class HarrySdvGatewayClient(private val coroutineScope: CoroutineScope) : HarryC
             // initComms cannot be called multiple times from the same process.
             if (sdvGatewayClient == null) {
                 sdvGatewayClient = SdvGatewayClient()
-                sdvGatewayClient?.initComms(SDV_SERVICE_BUNDLE_NAME)
+                sdvGatewayClient?.initComms(context.packageName, SDV_SERVICE_BUNDLE_NAME)
             }
         } catch (e: Exception) {
             Log.e(TAG, "SdvGatewayClient initComms exception: ${e}.  Cause: ${e.cause}")
