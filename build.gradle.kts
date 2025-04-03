@@ -171,4 +171,5 @@ dependencies {
     androidTestImplementation("com.android.support.test:runner:1.0.2")
     androidTestImplementation("com.google.truth:truth:1.1.3")
     androidTestImplementation("com.linkedin.dexmaker:dexmaker-mockito-inline-extended:2.28.1")
+    androidTestImplementation(libs.androidx.arch.core.testing)
 }

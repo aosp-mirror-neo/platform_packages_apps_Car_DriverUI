@@ -18,8 +18,8 @@ package com.android.car.driverui
 
 import android.app.Application
 import android.content.Intent
+import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.Observer
-import com.android.car.testing.common.InstantTaskExecutorRule
 import java.time.LocalDateTime
 import org.junit.Before
 import org.junit.Rule
