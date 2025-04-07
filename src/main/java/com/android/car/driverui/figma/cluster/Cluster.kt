@@ -328,11 +328,7 @@ class Cluster(
         val gearSelection = vehicleState.gearSelection.value
         Log.i(TAG, "Gear selection: $gearSelection")
 
-        // TODO(b/390359638): Temporarily disabled navigation state till we enable navigation
-        // feature
-        // in Cluster with SDK35
-        // val navEnabled = vehicleState.navigationStateEnabled.value
-        val navEnabled = false
+        val navEnabled = vehicleState.navigationStateEnabled.value
 
         val rangeUnits = vehicleState.distanceUnit.getDistanceDisplayUnitString()
         val rangeRemaining =
@@ -647,50 +643,38 @@ class Cluster(
     // If currently focused app has no cluster activity, we indicate so.
     // Otherwise, we use the activity of the currently focused app
     // No application has focus. We use the default navigation app.
-    //
-    // This feature is currently disabled till SDK 35 becomes available.
-    // TODO(b/339909711): clean up once bumping the api level to 35
+    // This feature requires SDK 35 or above.
     private val navigationClusterActivity: ComponentName?
         get() {
-            // Comment out the following if set aaosLatestSdk=35
-            Log.w(MainActivity.TAG, "Navigation feature is currently disabled.")
-            return null
-            // Uncomment the following if set aaosLatestSdk=35
-            //            val focusOwnerPackageNames =
-            //
-            // appFocusManager?.getAppTypeOwner(CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION)
-            //            return if (focusOwnerPackageNames.isNullOrEmpty()) {
-            //                // No application has focus.  Cannot determine navigation cluster
-            // activity.
-            //                Log.i(
-            //                    MainActivity.TAG,
-            //                    "getNavigationClusterActivity(): no focus owner.  Activity not
-            // available."
-            //                )
-            //                return null
-            //            } else {
-            //                val clusterActivity = getComponentFromPackages(focusOwnerPackageNames)
-            //                if (clusterActivity == null) {
-            //                    // If currently focused app has no cluster activity, we indicate
-            // so.
-            //                    Log.i(
-            //                        MainActivity.TAG,
-            //                        "getNavigationClusterActivity(): focus owned by
-            // $focusOwnerPackageNames " +
-            //                            "but it has no cluster activity.  Activity not found."
-            //                    )
-            //                    return null
-            //                }
-            //                Log.i(MainActivity.TAG, "clusterActivity: $clusterActivity")
-            //                // Otherwise, we use the activity of the currently focused app
-            //                Log.i(
-            //                    MainActivity.TAG,
-            //                    "getNavigationClusterActivity(): focus owned and it has a cluster
-            // activity " +
-            //                        "-> using $focusOwnerPackageNames app"
-            //                )
-            //                clusterActivity
-            //            }
+            val focusOwnerPackageNames =
+                appFocusManager.getAppTypeOwner(CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION)
+            return if (focusOwnerPackageNames.isNullOrEmpty()) {
+                // No application has focus.  Cannot determine navigation cluster activity.
+                Log.i(
+                    MainActivity.TAG,
+                    "getNavigationClusterActivity(): no focus owner.  Activity not available.",
+                )
+                return null
+            } else {
+                val clusterActivity = getComponentFromPackages(focusOwnerPackageNames)
+                if (clusterActivity == null) {
+                    // If currently focused app has no cluster activity, we indicate so.
+                    Log.i(
+                        MainActivity.TAG,
+                        "getNavigationClusterActivity(): focus owned by $focusOwnerPackageNames " +
+                            "but it has no cluster activity.  Activity not found.",
+                    )
+                    return null
+                }
+                Log.i(MainActivity.TAG, "clusterActivity: $clusterActivity")
+                // Otherwise, we use the activity of the currently focused app
+                Log.i(
+                    MainActivity.TAG,
+                    "getNavigationClusterActivity(): focus owned and it has a cluster activity " +
+                        "-> using $focusOwnerPackageNames app",
+                )
+                clusterActivity
+            }
         }
 
     private fun getComponentFromPackages(packageNames: List<String>): ComponentName? {
