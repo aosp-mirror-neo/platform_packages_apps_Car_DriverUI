@@ -20,6 +20,7 @@ import android.app.ActivityManager
 import android.car.Car
 import android.car.CarAppFocusManager
 import android.car.CarOccupantZoneManager.DISPLAY_TYPE_INSTRUMENT_CLUSTER
+import android.car.cluster.ClusterHomeManager
 import android.car.cluster.navigation.NavigationState.NavigationStateProto
 import android.car.input.CarInputManager
 import android.car.input.CarInputManager.CarInputCaptureCallback
@@ -76,6 +77,7 @@ import com.android.designcompose.LocalDesignDocSettings
 import com.android.designcompose.common.DesignDocId
 import com.android.designcompose.squoosh.SmartAnimateTransition
 import com.google.protobuf.ByteString
+import com.google.protobuf.InvalidProtocolBufferException
 import io.grpc.ChannelCredentials
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,6 +98,7 @@ class MainActivity : ComponentActivity() {
     private var navigationState: MutableState<NavigationStateProto?> = mutableStateOf(null)
     private var encodeDataInPixels = false
 
+    private lateinit var clusterHomeManager: ClusterHomeManager
     private lateinit var userManager: CarUserManager
     private lateinit var carInputManager: CarInputManager
     private lateinit var appFocusManager: CarAppFocusManager
@@ -147,6 +150,7 @@ class MainActivity : ComponentActivity() {
             car: Car,
             ready: Boolean ->
             if (!ready) return@createCar
+            clusterHomeManager = car.getCarManager(ClusterHomeManager::class.java)
             userManager = car.getCarManager(CarUserManager::class.java)
             carInputManager = car.getCarManager(CarInputManager::class.java)
             appFocusManager = car.getCarManager(CarAppFocusManager::class.java)
@@ -162,6 +166,11 @@ class MainActivity : ComponentActivity() {
             val currentUser = ActivityManager.getCurrentUser()
 
             setupUser(currentUser)
+
+            clusterHomeManager.registerClusterNavigationStateListener(
+                mainExecutor,
+                mClusterNavigationStateListener,
+            )
 
             userReceiver.register(this)
 
@@ -346,6 +355,7 @@ class MainActivity : ComponentActivity() {
         appCardServiceManager.unregisterAppCardOrderListener()
         doc?.onDestroy()
         userReceiver.unregister(this)
+        clusterHomeManager.unregisterClusterNavigationStateListener(mClusterNavigationStateListener)
         userManager.removeListener(mUserLifecycleListener)
         // mAppFocusManager?.removeFocusListener(mAppFocusChangedListener)
         carInputManager.releaseInputEventCapture(DISPLAY_TYPE_INSTRUMENT_CLUSTER)
@@ -492,6 +502,17 @@ class MainActivity : ComponentActivity() {
     private fun sendDocumentUpdated(docId: String, serializedDocument: ByteString) {
         harryClient?.documentUpdated(docId, serializedDocument)
     }
+
+    private val mClusterNavigationStateListener =
+        ClusterHomeManager.ClusterNavigationStateListener {
+            it?.apply {
+                try {
+                    navigationState.value = NavigationStateProto.parseFrom(this)
+                } catch (e: InvalidProtocolBufferException) {
+                    Log.e(TAG, "Error parsing navigation state proto", e)
+                }
+            }
+        }
 
     private val mUserLifecycleListener =
         CarUserManager.UserLifecycleListener { event: CarUserManager.UserLifecycleEvent ->
