@@ -31,7 +31,7 @@ aaosAppsBuildCfg { jdkToolchain.set(17) }
 
 // Protobuf generator
 protobuf {
-    protoc { artifact = libs.protobuf.protoc.get().toString()}
+    protoc { artifact = libs.protobuf.protoc.get().toString() }
     plugins {
         id("grpc") { artifact = libs.grpc.gen.java.get().toString() }
         id("grpckt") { artifact = libs.grpc.gen.kotlin.get().toString() + ":jdk8@jar" }
@@ -98,7 +98,6 @@ android {
 }
 
 dependencies {
-
     implementation(libs.designcompose)
     ksp(libs.designcompose.codegen)
 
