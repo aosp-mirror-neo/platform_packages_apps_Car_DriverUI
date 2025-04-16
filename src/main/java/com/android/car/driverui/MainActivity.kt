@@ -98,6 +98,11 @@ class MainActivity : ComponentActivity() {
     private var navigationState: MutableState<NavigationStateProto?> = mutableStateOf(null)
     private var encodeDataInPixels = false
 
+    // Enable/disable heartbeats for testing purposes.
+    //
+    // THIS IS USED ONLY FOR TESTING AND SHOULD NOT BE USED IN PRODUCTION.
+    private var disableHearbeatsForTesting = false
+
     private lateinit var clusterHomeManager: ClusterHomeManager
     private lateinit var userManager: CarUserManager
     private lateinit var carInputManager: CarInputManager
@@ -492,7 +497,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sendHeartbeat() {
-        harryClient?.heartbeat()
+        if (disableHearbeatsForTesting) {
+            Log.w(TAG, "Hearbeat not sent since it is disabled for testing purposes")
+        } else {
+            harryClient?.heartbeat()
+        }
     }
 
     private fun sendDocumentSwitched(docId: String) {
@@ -544,6 +553,20 @@ class MainActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_D -> {
                     // Switch theme to Default theme(Main theme)
                     themeMutableState.value = States.Theme.MainTheme
+                }
+                KeyEvent.KEYCODE_N -> {
+                    // Disable hearbeats.  This is used for testing purposes only and should
+                    // not be used in production code.
+                    // N for no heartbeats.
+                    disableHearbeatsForTesting = true
+                    Log.d(TAG, "Disabling heartbeats")
+                }
+                KeyEvent.KEYCODE_H -> {
+                    // Enable hearbeats.  This is used for testing purposes only and should
+                    // not be used in production code.
+                    // H for heartbeats
+                    disableHearbeatsForTesting = false
+                    Log.d(TAG, "Enabling heartbeats")
                 }
                 KeyEvent.KEYCODE_MENU -> {
                     keyEvent.source = keyEvent.source or InputDevice.SOURCE_CLASS_POINTER
