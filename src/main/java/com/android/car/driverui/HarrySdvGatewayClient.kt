@@ -30,8 +30,6 @@ import com.google.protobuf.ByteString
 import google.sdv.gateway.client.SdvGatewayClient
 import io.grpc.ManagedChannel
 import io.grpc.StatusException
-import kotlin.time.DurationUnit
-import kotlin.time.toDuration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -215,14 +213,13 @@ class HarrySdvGatewayClient(
                 sdvGatewayClient?.initComms(context.packageName, SDV_SERVICE_BUNDLE_NAME)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "SdvGatewayClient initComms exception: ${e}.  Cause: ${e.cause}")
+            Log.e(TAG, "SdvGatewayClient initComms exception: $e.  Cause: ${e.cause}")
             return
         }
 
         // The DriverUIService may not be ready yet.  Try reconnecting a few times.
         coroutineScope.launch(Dispatchers.IO) {
-            var tryCount = 0
-            while (tryCount < SERVICE_CONNECT_MAX_RETRIES && channel == null) {
+            while (channel == null) {
                 try {
                     channel =
                         sdvGatewayClient!!.connectToRpcServerByName(
@@ -232,34 +229,26 @@ class HarrySdvGatewayClient(
                             SDV_SERVICE_UNIT_NAME,
                         )
                 } catch (e: Exception) {
-                    Log.i(
+                    Log.e(
                         TAG,
-                        "tryCount: $tryCount.  Exception while connecting to server: ${e}.  Cause: ${e.cause}",
+                        "Exception while connecting to server: $e. Cause: ${e.cause}. Retrying after $SERVICE_CONNECT_RETRY_DELAY_MS milliseconds.",
                     )
-                    delay(SERVICE_CONNECT_RETRY_DELAY_MS.toDuration(DurationUnit.MILLISECONDS))
+                    delay(SERVICE_CONNECT_RETRY_DELAY_MS)
                 }
-                tryCount++
             }
 
-            if (channel != null) {
-                stub = DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub(channel!!)
+            stub = DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub(channel!!)
 
-                Log.i(TAG, "SdvGatewayClient initialized successfully")
+            Log.i(TAG, "SdvGatewayClient initialized successfully")
 
-                // Shutdown the channel after the coroutineScope is cancelled
-                coroutineScope.launch {
-                    try {
-                        awaitCancellation()
-                    } finally {
-                        Log.i(TAG, "Shutting down SdvGatewayClient channel")
-                        channel!!.shutdown()
-                    }
+            // Shutdown the channel after the coroutineScope is cancelled
+            coroutineScope.launch {
+                try {
+                    awaitCancellation()
+                } finally {
+                    Log.i(TAG, "Shutting down SdvGatewayClient channel")
+                    channel!!.shutdown()
                 }
-            } else {
-                Log.e(
-                    TAG,
-                    "SdvGatewayClient failed to connect to the server after $SERVICE_CONNECT_MAX_RETRIES attempts.",
-                )
             }
         }
     }
@@ -274,8 +263,7 @@ class HarrySdvGatewayClient(
         const val ENABLE_DOCUMENT_UPDATED_STREAMING = false
         const val DOCUMENT_UPDATED_STREAMING_PAYLOAD_SIZE_BYTES = 4 * 1024 * 1024
 
-        const val SERVICE_CONNECT_MAX_RETRIES = 60
-        const val SERVICE_CONNECT_RETRY_DELAY_MS = 1000L
+        const val SERVICE_CONNECT_RETRY_DELAY_MS = 2000L
 
         // SDV DriverUI Service info
         const val SDV_VM_NAME = ""
