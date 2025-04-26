@@ -20,6 +20,7 @@
     <!--  Activity to present for free navigation -->
     <string name="freeNavigationIntent" translatable="false">intent:#Intent;component=android.car.cluster/.FakeFreeNavigationActivity;launchFlags=0x24000000;end</string>
     <bool name="navigationOnly" translatable="false">false</bool>
+
     <!--
     HAR IP Address.
 
@@ -29,32 +30,22 @@
     Overlay this resource appropriately for the platform.
     -->
     <string name="har_ip" translatable="false">192.168.101.5</string>
+
     <!--
     HAR Port.
 
     Overlay this resource appropriately for the platform.
     -->
     <integer name="har_port" translatable="false">7001</integer>
+
     <!--
     Defnes the type of the HAR connection
     0 = gRPC
-    1 = Protobuf messages over TCP
-    2 = SDV Service Discovery and RPC Agent
-    3 = SDV Gateway (default)
+    1 = SDV Gateway (default)
 
     Overlay this resource appropriately for the platform.
     -->
-    <integer name="har_client_type" translatable="false">3</integer>
-
-    <!--
-    HAR SDV Service Discovery fallback IP Address and port.
-    If Service Discovery fails, this IP:port is used as gRPC server address
-    Used only when har_client_type=2
-
-    Overlay this resource appropriately for the platform.
-    -->
-    <string name="har_grpc_fallback_ip" translatable="false">127.0.0.1</string>
-    <integer name="har_grpc_fallback_port" translatable="false">7001</integer>
+    <integer name="har_client_type" translatable="false">1</integer>
 
     <!-- Encodes information in a set of pixels -->
     <bool name="encode_data_in_pixels" translatable="false">false</bool>
