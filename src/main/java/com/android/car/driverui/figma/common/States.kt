@@ -125,6 +125,30 @@ class States {
         Dark,
     }
 
+    enum class ComponentType {
+        Navigation,
+        Call,
+        InCall,
+        Media,
+        NoMedia,
+        Bootup,
+        Alert,
+        Gauge,
+        ADAS,
+        None,
+        Weather,
+    }
+
+    enum class ComponentSize {
+        Small,
+        Medium,
+        Large,
+        All,
+        None,
+    }
+
+    data class ClusterComponent(val type: ComponentType, val size: ComponentSize)
+
     enum class Theme(val themeName: String) {
         MainTheme("main-theme"),
         CustomTheme("custom-theme"),

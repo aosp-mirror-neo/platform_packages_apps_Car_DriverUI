@@ -60,7 +60,7 @@
     <bool name="encode_data_in_pixels" translatable="false">false</bool>
 
     <!-- Overlay this resource to change figma configuration -->
-    <string name="figma_doc" translatable="false">SB6ME0eT2ku8rFT7Y3eBX8</string>
+    <string name="figma_doc" translatable="false">CuF1b1eAIukB6YszX6B5OZ</string>
 
     <!-- App Card Configs -->
     <integer name="app_card_api_level" translatable="false">1</integer>
