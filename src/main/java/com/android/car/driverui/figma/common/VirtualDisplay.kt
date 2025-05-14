@@ -47,7 +47,7 @@ class VirtualDisplay() {
         val context =
             LocalContext.current.createContextAsUser(
                 UserHandle.of(ActivityManager.getCurrentUser()),
-                0
+                0,
             )
 
         Column(modifier = modifier.fillMaxSize()) {
@@ -70,19 +70,15 @@ class VirtualDisplay() {
                     virtualDisplayView!!
                 },
                 update = {},
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
 
-    private fun startNestedActivity(
-        context: Context,
-        displayId: Int,
-        activityInfo: ActivityInfo,
-    ) {
+    private fun startNestedActivity(context: Context, displayId: Int, activityInfo: ActivityInfo) {
         Log.i(
             TAG,
-            "startNestedActivity: displayId: $displayId ${activityInfo.packageName} ${activityInfo.name}"
+            "startNestedActivity: displayId: $displayId ${activityInfo.packageName} ${activityInfo.name}",
         )
         val nestedActivity = ComponentName(activityInfo.packageName, activityInfo.name)
         try {
@@ -95,9 +91,8 @@ class VirtualDisplay() {
             context.startActivityAsUser(
                 intent,
                 activityOptions.toBundle(),
-                UserHandle.of(ActivityManager.getCurrentUser())
-            )
-                ?: Log.i(TAG, "Invalid service.  Cannot start activity in fixed activity mode.")
+                UserHandle.of(ActivityManager.getCurrentUser()),
+            ) ?: Log.i(TAG, "Invalid service.  Cannot start activity in fixed activity mode.")
         } catch (ex: ActivityNotFoundException) {
             Log.e(TAG, "Unable to start nested activity: $nestedActivity", ex)
         }

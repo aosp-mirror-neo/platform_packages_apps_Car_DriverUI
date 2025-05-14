@@ -22,20 +22,19 @@ plugins {
     id("com.android.application")
     id("aaosApps.buildLogic")
     id("com.google.protobuf")
+    alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
     alias(libs.plugins.designcompose)
 }
 
-aaosAppsBuildCfg {
-    jdkToolchain.set(17)
-}
+aaosAppsBuildCfg { jdkToolchain.set(17) }
 
 // Protobuf generator
 protobuf {
-    protoc { artifact = "com.google.protobuf:protoc:${libs.versions.protobuf.get()}" }
+    protoc { artifact = libs.protobuf.protoc.get().toString() }
     plugins {
-        id("grpc") { artifact = "io.grpc:protoc-gen-grpc-java:1.65.1" }
-        id("grpckt") { artifact = "io.grpc:protoc-gen-grpc-kotlin:1.4.1:jdk8@jar" }
+        id("grpc") { artifact = libs.grpc.gen.java.get().toString() }
+        id("grpckt") { artifact = libs.grpc.gen.kotlin.get().toString() + ":jdk8@jar" }
     }
     generateProtoTasks {
         all().configureEach {
@@ -50,14 +49,13 @@ protobuf {
 
 var applicationID = "com.android.car.driverui"
 
-@Suppress("UnstableApiUsage")
 android {
     namespace = applicationID
 
     defaultConfig {
         applicationId = applicationID
         minSdk = 32
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -88,7 +86,8 @@ android {
             }
         }
     }
-
+    // Update signingConfigs.getName("platformAosp") below or change flavor to platformRelease
+    // to test DriverUI on Cuttlefish
     buildTypes { getByName("debug") { signingConfig = signingConfigs.getByName("debug") } }
 
     buildFeatures {
@@ -96,21 +95,14 @@ android {
         viewBinding = true
         aidl = true
     }
-
-    composeOptions {
-        kotlinCompilerExtensionVersion = project.properties["composeCompilerVersion"].toString()
-    }
 }
 
 dependencies {
-    val grpc = "1.65.0"
-
     implementation(libs.designcompose)
     ksp(libs.designcompose.codegen)
 
-    val composeBom = platform("androidx.compose:compose-bom:2023.06.01")
-    implementation(composeBom)
-    androidTestImplementation(composeBom)
+    implementation(platform(libs.compose.bom))
+    androidTestImplementation(platform(libs.compose.bom))
 
     // Display Safety proto files
     protobuf(files("proto"))
@@ -118,27 +110,24 @@ dependencies {
     // Libraries needed for SDV-Gateway
     implementation(files("src/main/libs/libsdvgatewayclient-java.jar"))
 
-    implementation("androidx.activity:activity-compose:1.7.2")
-    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
-    implementation("androidx.lifecycle:lifecycle-service:2.6.1")
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.6.1")
-    implementation("androidx.compose.material:material")
-    implementation("androidx.compose.runtime:runtime-livedata")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.runtime:runtime-livedata")
-    implementation("com.google.android.material:material:1.9.0")
-    implementation("io.grpc:grpc-protobuf-lite:$grpc")
-    implementation("io.grpc:grpc-okhttp:$grpc")
-    implementation("io.grpc:grpc-stub:$grpc")
-    implementation("io.coil-kt:coil-compose:2.4.0")
-
-    implementation("io.grpc:grpc-kotlin-stub:1.4.1")
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.lifecycle.livedata.ktx)
+    implementation(libs.androidx.lifecycle.service)
+    implementation(libs.coil.compose)
+    implementation(libs.compose.material)
+    implementation(libs.compose.material.icons.extended.android)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.runtime.livedata)
+    implementation(libs.compose.runtime.livedata)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.grpc.kotlin.stub)
+    implementation(libs.grpc.okhttp)
+    implementation(libs.grpc.protobuf.lite)
+    implementation(libs.grpc.stub)
+    implementation(libs.material)
     implementation(libs.protobuf.kotlin.lite)
-
-    // Material
-    implementation("androidx.compose.material:material-icons-extended-android:1.6.8")
-    implementation("androidx.compose.material3:material3:1.2.1")
 
     implementation(project(":car-media-common"))
     implementation(project(":car-apps-common"))
@@ -152,27 +141,27 @@ dependencies {
     // This is temporary, It will be replaced with unbundle stubs when available.
     compileOnly(files("displaycompat-service-stubs.jar"))
 
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation(libs.compose.ui.tooling)
     androidTestCompileOnly(files(project.extra["lib_car_system_stubs"].toString()))
     androidTestCompileOnly(files(project.extra["lib_system_stubs"].toString()))
 
     // Test libs
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.4.0") {
+    androidTestImplementation(libs.androidx.espresso.core) {
         exclude(group = "org.checkerframework", module = "checker")
     }
-    androidTestImplementation("androidx.test.espresso:espresso-contrib:3.4.0") {
+    androidTestImplementation(libs.androidx.espresso.contrib) {
         exclude(group = "org.checkerframework", module = "checker")
     }
-    androidTestImplementation("androidx.test.espresso:espresso-intents:3.4.0") {
+    androidTestImplementation(libs.androidx.espresso.intents) {
         exclude(group = "org.checkerframework", module = "checker")
     }
     androidTestImplementation(project(":car-testing-common"))
-    androidTestImplementation("org.hamcrest:hamcrest:2.2")
-    androidTestImplementation("androidx.test.ext:junit:1.1.3")
-    androidTestImplementation("androidx.test:core:1.5.0")
-    androidTestImplementation("androidx.test:rules:1.5.0")
-    androidTestImplementation("androidx.test:runner:1.5.0")
-    androidTestImplementation("com.android.support.test:runner:1.0.2")
-    androidTestImplementation("com.google.truth:truth:1.1.3")
-    androidTestImplementation("com.linkedin.dexmaker:dexmaker-mockito-inline-extended:2.28.1")
+    androidTestImplementation(libs.hamcrest)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.google.truth)
+    androidTestImplementation(libs.dexmaker.mockito.inline.extended)
+    androidTestImplementation(libs.androidx.arch.core.testing)
 }

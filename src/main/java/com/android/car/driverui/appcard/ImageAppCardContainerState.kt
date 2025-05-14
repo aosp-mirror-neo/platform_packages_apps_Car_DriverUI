@@ -170,7 +170,7 @@ class ImageAppCardContainerState(
                     header.value?.logo?.let { GetImage(modifier = ctx.layoutModifier, image = it) }
                         ?: GetAppIcon(
                             modifier = ctx.layoutModifier,
-                            packageName = identifier.value.packageName
+                            packageName = identifier.value.packageName,
                         )
                 },
                 image = { ctx ->
@@ -178,7 +178,7 @@ class ImageAppCardContainerState(
                         GetImage(
                             modifier =
                                 ctx.layoutModifier.clip(RoundedCornerShape(imageRoundedCorner.dp)),
-                            image = it
+                            image = it,
                         )
                     }
                 },
@@ -212,16 +212,13 @@ class ImageAppCardContainerState(
                 bitmap = it,
                 contentDescription = stringResource(R.string.appcard_app_icon_content_desc),
                 modifier = modifier,
-                contentScale = ContentScale.Fit
+                contentScale = ContentScale.Fit,
             )
         }
     }
 
     @Composable
-    private fun GetImage(
-        modifier: Modifier,
-        image: Image,
-    ) {
+    private fun GetImage(modifier: Modifier, image: Image) {
         image.imageData?.asImageBitmap()?.let { bitmap ->
             Image(
                 bitmap = bitmap,
@@ -238,7 +235,7 @@ class ImageAppCardContainerState(
                         ColorFilter.tint(color = Color(imageTint))
                     } else {
                         null
-                    }
+                    },
             )
         }
     }

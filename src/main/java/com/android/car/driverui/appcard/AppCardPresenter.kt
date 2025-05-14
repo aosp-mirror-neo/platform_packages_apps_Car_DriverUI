@@ -43,7 +43,7 @@ class AppCardPresenter(
                 context,
                 context.resources.getInteger(R.integer.app_card_update_rate_ms),
                 context.resources.getInteger(R.integer.app_card_fast_update_rate_ms),
-                ContextCompat.getMainExecutor(context)
+                ContextCompat.getMainExecutor(context),
             )
         viewModel.setService(service)
         viewModel.setAppCardHost(appCardHost)

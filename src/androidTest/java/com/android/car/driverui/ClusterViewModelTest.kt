@@ -21,9 +21,9 @@ import android.car.Car
 import android.car.CarAppFocusManager
 import android.car.hardware.CarPropertyValue
 import android.car.hardware.property.CarPropertyManager
+import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
-import com.android.car.testing.common.InstantTaskExecutorRule
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule

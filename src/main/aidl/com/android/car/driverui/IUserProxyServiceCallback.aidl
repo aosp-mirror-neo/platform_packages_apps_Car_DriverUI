@@ -17,7 +17,6 @@
 package com.android.car.driverui;
 
 import com.android.car.driverui.MediaData;
-import com.android.car.driverui.PhoneData;
 import android.os.Bundle;
 import android.view.KeyEvent;
 
@@ -25,7 +24,4 @@ import android.view.KeyEvent;
 oneway interface IUserProxyServiceCallback {
     // Media data update callback
     void onMediaDataUpdated(in MediaData data);
-
-    // Phone data update callback
-    void onPhoneDataUpdated(in PhoneData data);
 }

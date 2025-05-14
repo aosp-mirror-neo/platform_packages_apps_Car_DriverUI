@@ -33,7 +33,7 @@ class AppCardContainerStateFactory(private val context: Context) {
 
     fun getEmptyImageAppCard(
         identifier: ApplicationIdentifier,
-        appCardId: String
+        appCardId: String,
     ): AppCardContainerState {
         return ImageAppCardContainerState(identifier, appCardId, context)
     }

@@ -70,7 +70,7 @@ class AppCardServiceManager(private val context: Context) {
                 launchIntent,
                 serviceConnection,
                 Context.BIND_AUTO_CREATE,
-                UserHandle.SYSTEM
+                UserHandle.SYSTEM,
             )
         logIfDebuggable("bound: $bound")
     }
@@ -91,7 +91,7 @@ class AppCardServiceManager(private val context: Context) {
                 Message.obtain(
                     h,
                     MessageType.MSG_SEND_CONTEXT_UPDATE.type,
-                    appCardContext.toBundle()
+                    appCardContext.toBundle(),
                 )
             it.send(msg)
         }

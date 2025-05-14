@@ -20,6 +20,7 @@ import android.app.ActivityManager
 import android.car.Car
 import android.car.CarAppFocusManager
 import android.car.CarOccupantZoneManager.DISPLAY_TYPE_INSTRUMENT_CLUSTER
+import android.car.cluster.ClusterHomeManager
 import android.car.cluster.navigation.NavigationState.NavigationStateProto
 import android.car.input.CarInputManager
 import android.car.input.CarInputManager.CarInputCaptureCallback
@@ -66,6 +67,7 @@ import com.android.car.driverui.appcard.AppCardServiceManager
 import com.android.car.driverui.appcard.AppCardViewModel
 import com.android.car.driverui.figma.cluster.Cluster
 import com.android.car.driverui.figma.common.States
+import com.android.car.driverui.telephony.ClusterCallDataViewModel
 import com.android.designcompose.DesignComposeCallbacks
 import com.android.designcompose.DesignDocSettings
 import com.android.designcompose.DesignSettings
@@ -75,6 +77,7 @@ import com.android.designcompose.LocalDesignDocSettings
 import com.android.designcompose.common.DesignDocId
 import com.android.designcompose.squoosh.SmartAnimateTransition
 import com.google.protobuf.ByteString
+import com.google.protobuf.InvalidProtocolBufferException
 import io.grpc.ChannelCredentials
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -83,6 +86,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var clusterViewModel: ClusterViewModel
     private lateinit var dateTimeViewModel: DateTimeViewModel
     private lateinit var appCardViewModel: AppCardViewModel
+    private lateinit var clusterCallDataViewModel: ClusterCallDataViewModel
 
     private var heartbeatLiveData: HeartbeatLiveData? = null
     private var harryClient: HarryClient? = null
@@ -94,6 +98,12 @@ class MainActivity : ComponentActivity() {
     private var navigationState: MutableState<NavigationStateProto?> = mutableStateOf(null)
     private var encodeDataInPixels = false
 
+    // Enable/disable heartbeats for testing purposes.
+    //
+    // THIS IS USED ONLY FOR TESTING AND SHOULD NOT BE USED IN PRODUCTION.
+    private var disableHearbeatsForTesting = false
+
+    private lateinit var clusterHomeManager: ClusterHomeManager
     private lateinit var userManager: CarUserManager
     private lateinit var carInputManager: CarInputManager
     private lateinit var appFocusManager: CarAppFocusManager
@@ -109,11 +119,6 @@ class MainActivity : ComponentActivity() {
         object : IUserProxyServiceCallback.Stub() {
             override fun onMediaDataUpdated(data: MediaData?) {
                 doc!!.setMediaData(data)
-            }
-
-            override fun onPhoneDataUpdated(data: PhoneData?) {
-                Log.i(TAG, "onPhoneDataUpdated phNumber: ${data?.phoneNumber}")
-                doc!!.setPhoneData(data)
             }
         }
 
@@ -150,6 +155,7 @@ class MainActivity : ComponentActivity() {
             car: Car,
             ready: Boolean ->
             if (!ready) return@createCar
+            clusterHomeManager = car.getCarManager(ClusterHomeManager::class.java)
             userManager = car.getCarManager(CarUserManager::class.java)
             carInputManager = car.getCarManager(CarInputManager::class.java)
             appFocusManager = car.getCarManager(CarAppFocusManager::class.java)
@@ -165,6 +171,11 @@ class MainActivity : ComponentActivity() {
             val currentUser = ActivityManager.getCurrentUser()
 
             setupUser(currentUser)
+
+            clusterHomeManager.registerClusterNavigationStateListener(
+                mainExecutor,
+                mClusterNavigationStateListener,
+            )
 
             userReceiver.register(this)
 
@@ -192,6 +203,7 @@ class MainActivity : ComponentActivity() {
             inputMethodManager = getSystemService(InputMethodManager::class.java)
             clusterViewModel = ViewModelProvider(this)[ClusterViewModel::class.java]
             dateTimeViewModel = ViewModelProvider(this)[DateTimeViewModel::class.java]
+            clusterCallDataViewModel = ViewModelProvider(this)[ClusterCallDataViewModel::class.java]
 
             val designComposeCallbacks =
                 DesignComposeCallbacks(
@@ -262,7 +274,7 @@ class MainActivity : ComponentActivity() {
                             lifecycleScope,
                         )
                     2 -> HarrySdvRpcClient.create(this, getTlsChannelCredentials(), lifecycleScope)
-                    3 -> HarrySdvGatewayClient(lifecycleScope)
+                    3 -> HarrySdvGatewayClient(this, lifecycleScope)
                     else -> {
                         Log.w(TAG, "Unexpected har_client_type=$harClientType.")
                         null
@@ -314,7 +326,7 @@ class MainActivity : ComponentActivity() {
                             ),
                             delayMillis = animationDelay,
                         )
-                    },
+                    }
                 )
         ) {
             DesignVariableCollection(theme.value.themeName) {
@@ -348,6 +360,7 @@ class MainActivity : ComponentActivity() {
         appCardServiceManager.unregisterAppCardOrderListener()
         doc?.onDestroy()
         userReceiver.unregister(this)
+        clusterHomeManager.unregisterClusterNavigationStateListener(mClusterNavigationStateListener)
         userManager.removeListener(mUserLifecycleListener)
         // mAppFocusManager?.removeFocusListener(mAppFocusChangedListener)
         carInputManager.releaseInputEventCapture(DISPLAY_TYPE_INSTRUMENT_CLUSTER)
@@ -359,7 +372,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-
+        observeCallData()
         window.setDecorFitsSystemWindows(false)
         val controller = window.insetsController
         if (controller != null) {
@@ -367,6 +380,10 @@ class MainActivity : ComponentActivity() {
             controller.systemBarsBehavior =
                 WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+    }
+
+    private fun observeCallData() {
+        clusterCallDataViewModel.callData.observe(this) { callData -> doc?.setPhoneData(callData) }
     }
 
     private inner class UserReceiver : BroadcastReceiver() {
@@ -480,7 +497,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sendHeartbeat() {
-        harryClient?.heartbeat()
+        if (disableHearbeatsForTesting) {
+            Log.w(TAG, "Hearbeat not sent since it is disabled for testing purposes")
+        } else {
+            harryClient?.heartbeat()
+        }
     }
 
     private fun sendDocumentSwitched(docId: String) {
@@ -490,6 +511,17 @@ class MainActivity : ComponentActivity() {
     private fun sendDocumentUpdated(docId: String, serializedDocument: ByteString) {
         harryClient?.documentUpdated(docId, serializedDocument)
     }
+
+    private val mClusterNavigationStateListener =
+        ClusterHomeManager.ClusterNavigationStateListener {
+            it?.apply {
+                try {
+                    navigationState.value = NavigationStateProto.parseFrom(this)
+                } catch (e: InvalidProtocolBufferException) {
+                    Log.e(TAG, "Error parsing navigation state proto", e)
+                }
+            }
+        }
 
     private val mUserLifecycleListener =
         CarUserManager.UserLifecycleListener { event: CarUserManager.UserLifecycleEvent ->
@@ -521,6 +553,20 @@ class MainActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_D -> {
                     // Switch theme to Default theme(Main theme)
                     themeMutableState.value = States.Theme.MainTheme
+                }
+                KeyEvent.KEYCODE_N -> {
+                    // Disable hearbeats.  This is used for testing purposes only and should
+                    // not be used in production code.
+                    // N for no heartbeats.
+                    disableHearbeatsForTesting = true
+                    Log.d(TAG, "Disabling heartbeats")
+                }
+                KeyEvent.KEYCODE_H -> {
+                    // Enable hearbeats.  This is used for testing purposes only and should
+                    // not be used in production code.
+                    // H for heartbeats
+                    disableHearbeatsForTesting = false
+                    Log.d(TAG, "Enabling heartbeats")
                 }
                 KeyEvent.KEYCODE_MENU -> {
                     keyEvent.source = keyEvent.source or InputDevice.SOURCE_CLASS_POINTER

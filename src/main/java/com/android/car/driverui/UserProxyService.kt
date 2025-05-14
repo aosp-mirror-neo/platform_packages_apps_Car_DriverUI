@@ -39,8 +39,6 @@ class UserProxyService : LifecycleService() {
     private lateinit var proxyServiceImpl: UserProxyServiceImpl
     private lateinit var mediaProxy: MediaHelper
     private lateinit var mediaDataObserver: Observer<MediaData>
-    private lateinit var phoneProxy: PhoneHelper
-    private lateinit var phoneDataObserver: Observer<PhoneData>
 
     // Implementation of IUserProxyService
     inner class UserProxyServiceImpl : IUserProxyService.Stub() {
@@ -69,45 +67,20 @@ class UserProxyService : LifecycleService() {
             }
             callbacks.finishBroadcast()
         }
-
-        fun onPhoneDataUpdated(data: PhoneData) {
-            val bb = callbacks.beginBroadcast()
-            for (i in 0 until bb) {
-                try {
-                    callbacks.getBroadcastItem(i).onPhoneDataUpdated(data)
-                } catch (e: RemoteException) {
-                    Log.e(TAG, "onPhoneDataUpdated error: $e")
-                    // The RemoteCallbackList will take care of removing
-                    // the dead object for us.
-                }
-            }
-            callbacks.finishBroadcast()
-        }
     }
 
     override fun onCreate() {
         super.onCreate()
-        Log.i(TAG, "onCreate")
-
         proxyServiceImpl = UserProxyServiceImpl()
         binder = proxyServiceImpl
         mediaProxy = MediaHelper(this, application)
         mediaDataObserver = Observer { data -> mediaDataUpdated(data) }
         mediaProxy.mediaDataLiveData.observe(this, mediaDataObserver)
-
-        phoneProxy = PhoneHelper(this, application)
-        phoneDataObserver = Observer { data -> phoneDataUpdated(data) }
-        phoneProxy.phoneDataLiveData.observe(this, phoneDataObserver)
     }
 
     private fun mediaDataUpdated(mediaData: MediaData) {
         Log.i(TAG, "mediaDataUpdated")
         proxyServiceImpl.onMediaDataUpdated(mediaData)
-    }
-
-    private fun phoneDataUpdated(phoneData: PhoneData) {
-        Log.i(TAG, "phoneDataUpdated")
-        proxyServiceImpl.onPhoneDataUpdated(phoneData)
     }
 
     override fun onBind(intent: Intent): IBinder {

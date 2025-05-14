@@ -48,14 +48,14 @@ class HarrySdvRpcClient private constructor(private val delegate: HarryClient) :
         fun create(
             context: Context,
             tlsChannelCredentials: ChannelCredentials?,
-            coroutineScope: CoroutineScope
+            coroutineScope: CoroutineScope,
         ): HarryClient? {
             val sdvClient =
                 HarrySdvServiceDiscovery.createClient(
                     context.packageName,
                     CLIENT_NAME,
                     SERVICE_NAME,
-                    SERVICE_PACKAGE
+                    SERVICE_PACKAGE,
                 )
             // If SDV Service Discovery fails, use fallback gRPC server address
             if (sdvClient == null) {
@@ -64,13 +64,13 @@ class HarrySdvRpcClient private constructor(private val delegate: HarryClient) :
                 Log.w(
                     LOG_TAG,
                     "Service discovery failed. " +
-                        "Using fallback gRPC server address ${fallbackIpAddr}:${fallbackPort}"
+                        "Using fallback gRPC server address ${fallbackIpAddr}:${fallbackPort}",
                 )
                 return HarryGrpcClient(
                     fallbackIpAddr,
                     fallbackPort,
                     tlsChannelCredentials,
-                    coroutineScope
+                    coroutineScope,
                 )
             }
             return sdvClient?.getDriverUiServiceAddress()?.let {
