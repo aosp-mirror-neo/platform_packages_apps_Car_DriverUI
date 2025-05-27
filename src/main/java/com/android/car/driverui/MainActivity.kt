@@ -48,17 +48,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -282,9 +285,15 @@ class MainActivity : ComponentActivity() {
     fun MainContent(clusterDoc: Cluster) {
         // Current app configuration
         val localConfigs = LocalConfiguration.current
+        val contentWidth = remember { mutableIntStateOf(0) }
+        val contentHeight = remember { mutableIntStateOf(0) }
+        val screenDpi = localConfigs.densityDpi
+        val localDensity = LocalDensity.current
+
         // The variable theme (collection) override to use from Figma
+
         val theme = remember { themeMutableState }
-        // The Light/Dark mode override
+        // The Light/Dark mode overridecd
         val mode = remember { mutableStateOf(States.VariableMode.Dark) }
         // Currently selected locale.
         val locale =
@@ -326,14 +335,22 @@ class MainActivity : ComponentActivity() {
                 DesignVariableModeValues(themeModeMap) {
                     // Key re-render the UI on locale config changes
                     key(locale.value) {
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize().safeContentPadding()) {
                             // Cluster UI
+                            val maxWidth = this.maxWidth
+                            val maxHeight = this.maxHeight
+                            Log.d(TAG, "Display: ${maxWidth} ${maxHeight}")
+                            with(localDensity) {
+                                contentWidth.intValue = maxWidth.toPx().toInt()
+                                contentHeight.intValue = maxHeight.toPx().toInt()
+                            }
                             clusterDoc.MainFrame()
                         }
                     }
                 }
             }
         }
+
         LaunchedEffect(mode.value.name, theme.value.themeName) {
             Log.i(
                 TAG,
@@ -342,9 +359,23 @@ class MainActivity : ComponentActivity() {
             )
             harryClient?.designTokenUpdate(theme.value.themeName, mode.value.name)
         }
+
         LaunchedEffect(locale.value!!.toLanguageTag()) {
             Log.i(TAG, "Sending Locale update to harry ${locale.value!!.toLanguageTag()}")
             harryClient?.localeUpdate(locale.value!!.toLanguageTag())
+        }
+
+        LaunchedEffect(contentWidth.intValue, contentHeight.intValue, screenDpi) {
+            Log.i(
+                TAG,
+                "Sending Configurations update to harry ${contentWidth.intValue} ${contentHeight.intValue} $screenDpi",
+            )
+            harryClient?.changeContainerConfiguration(
+                width = contentWidth.intValue,
+                height = contentHeight.intValue,
+                dpi = screenDpi,
+                displayId = 1,
+            )
         }
     }
 

@@ -39,7 +39,7 @@ interface HarryClient {
     fun documentUpdated(docId: String, serializedDocument: ByteString)
 
     /**
-     * Notifies harry to change what design tokens are used for display.
+     * Notifies HAR to change what design tokens are used for display.
      *
      * @param theme The theme to use for display.
      * @param variableMode The variable mode to use for display.
@@ -47,9 +47,27 @@ interface HarryClient {
     fun designTokenUpdate(theme: String, variableMode: String)
 
     /**
-     * Notifies harry to change what locale is used.
+     * Notifies HAR to change what locale is used.
      *
      * @param languageTag RFC 4647 style language tag with new locale.
      */
     fun localeUpdate(languageTag: String)
+
+    /**
+     * Notifies HAR to change variant at a Figma node.
+     *
+     * @param nodeId The Figma node which should be updated with variant.
+     * @param variantSpec The Variant spec that should be applied to the Figma node.
+     */
+    fun variantSwitch(nodeId: String, variantSpec: String)
+
+    /**
+     * Notifies HAR when device configurations are changed.
+     *
+     * @param width The width of the drawable area.
+     * @param height The height of the drawable area.
+     * @param dpi The DPI of the device.
+     * @param displayId The displayId of the device where DriverUI is running.
+     */
+    fun changeContainerConfiguration(width: Int, height: Int, dpi: Int, displayId: Int)
 }
