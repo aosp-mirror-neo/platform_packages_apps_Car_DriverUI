@@ -278,6 +278,10 @@ class Cluster(
             @Design(node = "#date-time/time") time: String,
             @Design(node = "#date-time/time-ampm") ampm: String,
             @Design(node = "#ambient/time") ambientTime: String,
+
+            // Maps
+            @Design(node = "#driving/map-view")
+            maps: @Composable (ComponentReplacementContext) -> Unit,
         )
 
         // Cluster Component which can be Media, Telephony, Navigation depending on the type.
@@ -446,7 +450,7 @@ class Cluster(
         // available for HAR.
         // Priority for Panel2 -> Phone, Nav, Media.
         when {
-            hasActivePhoneCall ->
+            hasActivePhoneCall -> {
                 if (phoneCallState == PhoneCallState.incall) {
                     updatePanel3_1_state(
                         ClusterComponent(ComponentType.InCall, ComponentSize.Large)
@@ -454,12 +458,21 @@ class Cluster(
                 } else {
                     updatePanel3_1_state(ClusterComponent(ComponentType.Call, ComponentSize.Large))
                 }
-            navEnabled ->
+                // To support alternate designs
+                updatePanel2State(Panel2.phone)
+            }
+            navEnabled -> {
                 updatePanel3_1_state(
                     ClusterComponent(ComponentType.Navigation, ComponentSize.Large)
                 )
-            hasValidMediaData(mediaData) ->
+                // To support alternate designs
+                updatePanel2State(Panel2.nav)
+            }
+            hasValidMediaData(mediaData) -> {
                 updatePanel3_1_state(ClusterComponent(ComponentType.Media, ComponentSize.Large))
+                // To support alternate designs
+                updatePanel2State(Panel2.media)
+            }
             else -> setupPanelsToDefaultState()
         }
 
@@ -597,7 +610,7 @@ class Cluster(
                 weatherState = WeatherState.clear_sky_day,
                 maps = { ctx ->
                     if (navEnabled) {
-                        Log.e(TAG, "navigation enabled")
+                        Log.i(TAG, "navigation enabled")
                         var navigationActivity: ComponentName? = navigationClusterActivity
                         if (navigationActivity != null) {
                             Log.i(
@@ -656,6 +669,26 @@ class Cluster(
                 phoneCallerName = callData?.callerName ?: "",
                 phoneCallerNumber = callData?.phoneNumber ?: "",
                 phoneState = phoneCallState,
+                maps = { ctx ->
+                    if (navEnabled) {
+                        Log.i(TAG, "navigation enabled")
+                        var navigationActivity: ComponentName? = navigationClusterActivity
+                        if (navigationActivity != null) {
+                            Log.i(
+                                TAG,
+                                "Showing NavigationActivity ${navigationActivity.flattenToString()}",
+                            )
+                            maps?.NestedVirtualDisplayView(
+                                modifier = ctx.layoutModifier,
+                                getActivityInfo(LocalContext.current, navigationActivity),
+                                "Cluster Navigation display",
+                                true,
+                            )
+                        } else {
+                            Log.e(TAG, "Cluster activity not set in service. No nav.")
+                        }
+                    }
+                },
                 phoneCallerImage = { ctx ->
                     AsyncImage(
                         model = callData?.callerAvatarUri ?: "",
