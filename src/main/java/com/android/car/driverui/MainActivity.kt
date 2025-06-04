@@ -76,8 +76,12 @@ import com.android.designcompose.DesignDocSettings
 import com.android.designcompose.DesignSettings
 import com.android.designcompose.DesignVariableCollection
 import com.android.designcompose.DesignVariableModeValues
+import com.android.designcompose.LocalCustomizationContext
 import com.android.designcompose.LocalDesignDocSettings
+import com.android.designcompose.ShaderHelper
+import com.android.designcompose.ShaderHelper.toShaderUniformState
 import com.android.designcompose.common.DesignDocId
+import com.android.designcompose.setShaderTimeUniformState
 import com.android.designcompose.squoosh.SmartAnimateTransition
 import com.google.protobuf.ByteString
 import com.google.protobuf.InvalidProtocolBufferException
@@ -115,6 +119,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var appCardServiceManager: AppCardServiceManager
 
     private val themeMutableState = mutableStateOf<States.Theme>(States.Theme.MainTheme)
+
+    // For testing only: This is used to switch HAR UI Variants with KeyEvents.
+    private val harVariantMutableState = mutableStateOf<States.HarVariant>(States.HarVariant.Retro)
+    private val harVariantNodeId = "#HAR-UI"
 
     private val userConnectionMap: HashMap<Int, UserProxyServiceConnection> = HashMap()
 
@@ -290,8 +298,9 @@ class MainActivity : ComponentActivity() {
         val screenDpi = localConfigs.densityDpi
         val localDensity = LocalDensity.current
 
+        // This updates HAR UI Variants to Retro or Modern.
+        val harVariant = remember { harVariantMutableState }
         // The variable theme (collection) override to use from Figma
-
         val theme = remember { themeMutableState }
         // The Light/Dark mode overridecd
         val mode = remember { mutableStateOf(States.VariableMode.Dark) }
@@ -333,6 +342,11 @@ class MainActivity : ComponentActivity() {
         ) {
             DesignVariableCollection(theme.value.themeName) {
                 DesignVariableModeValues(themeModeMap) {
+                    // Enable Shaders support for Design Compose
+                    val iTimeFloatState = ShaderHelper.getShaderUniformTimeFloatState()
+                    LocalCustomizationContext.current.setShaderTimeUniformState(
+                        iTimeFloatState.toShaderUniformState(ShaderHelper.UNIFORM_TIME)
+                    )
                     // Key re-render the UI on locale config changes
                     key(locale.value) {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize().safeContentPadding()) {
@@ -363,6 +377,11 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(locale.value!!.toLanguageTag()) {
             Log.i(TAG, "Sending Locale update to harry ${locale.value!!.toLanguageTag()}")
             harryClient?.localeUpdate(locale.value!!.toLanguageTag())
+        }
+
+        LaunchedEffect(harVariant.value.name) {
+            Log.i(TAG, "Sending Variant update to harry ${harVariant.value.name}")
+            harryClient?.variantSwitch(harVariantNodeId, harVariant.value.name)
         }
 
         LaunchedEffect(contentWidth.intValue, contentHeight.intValue, screenDpi) {
@@ -591,6 +610,13 @@ class MainActivity : ComponentActivity() {
                     // H for heartbeats
                     disableHearbeatsForTesting = false
                     Log.d(TAG, "Enabling heartbeats")
+                }
+                KeyEvent.KEYCODE_V -> {
+                    if (harVariantMutableState.value == States.HarVariant.Retro) {
+                        harVariantMutableState.value = States.HarVariant.Modern
+                    } else {
+                        harVariantMutableState.value = States.HarVariant.Retro
+                    }
                 }
                 KeyEvent.KEYCODE_MENU -> {
                     keyEvent.source = keyEvent.source or InputDevice.SOURCE_CLASS_POINTER

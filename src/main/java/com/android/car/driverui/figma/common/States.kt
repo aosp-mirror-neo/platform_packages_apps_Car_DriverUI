@@ -147,6 +147,11 @@ class States {
         None,
     }
 
+    enum class HarVariant {
+        Retro,
+        Modern,
+    }
+
     data class ClusterComponent(val type: ComponentType, val size: ComponentSize)
 
     enum class Theme(val themeName: String) {

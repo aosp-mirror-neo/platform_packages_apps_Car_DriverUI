@@ -125,12 +125,14 @@ class Cluster(
     val panel1State: MutableState<Panel1> = mutableStateOf(Panel1.none)
     val panel2State: MutableState<Panel2> = mutableStateOf(Panel2.media)
     val panel3State: MutableState<Panel3> = mutableStateOf(Panel3.none)
+    val panel2_1_state: MutableState<ClusterComponent> =
+        mutableStateOf(ClusterComponent(ComponentType.NoMedia, ComponentSize.Medium))
     val panel3_1_state: MutableState<ClusterComponent> =
-        mutableStateOf(ClusterComponent(ComponentType.NoMedia, ComponentSize.Large))
+        mutableStateOf(ClusterComponent(ComponentType.None, ComponentSize.Large))
     val panel3_2_state: MutableState<ClusterComponent> =
-        mutableStateOf(ClusterComponent(ComponentType.None, ComponentSize.Medium))
+        mutableStateOf(ClusterComponent(ComponentType.None, ComponentSize.Large))
     val panel3_3_state: MutableState<ClusterComponent> =
-        mutableStateOf(ClusterComponent(ComponentType.None, ComponentSize.Small))
+        mutableStateOf(ClusterComponent(ComponentType.None, ComponentSize.Large))
     val mediaPlayerState: MutableState<MediaPlayerState> = mutableStateOf(MediaPlayerState.nomedia)
     private val pixelEncodedData: MutableState<Long> = mutableStateOf(0L)
     private var pixelEncodedBitmap: Bitmap? = null
@@ -231,6 +233,8 @@ class Cluster(
             // Panel3_1, Panel3_2 and Panel3_3 can be used to render any component like
             // media, telephony, maps etc in small, medium or large sizes depending upon
             // available size.
+            // TDODO b/422727756: Create all size Variants for #Android-Stage Components.
+            @Design(node = "#panel2-1") panel2_1: @Composable (ComponentReplacementContext) -> Unit,
             @Design(node = "#panel3-1") panel3_1: @Composable (ComponentReplacementContext) -> Unit,
             @Design(node = "#panel3-2") panel3_2: @Composable (ComponentReplacementContext) -> Unit,
             @Design(node = "#panel3-3") panel3_3: @Composable (ComponentReplacementContext) -> Unit,
@@ -363,8 +367,8 @@ class Cluster(
         panel2State.value = newState
     }
 
-    fun updatePanel3_1_state(newstate: ClusterComponent) {
-        panel3_1_state.value = newstate
+    fun updatePanel2_1_state(newstate: ClusterComponent) {
+        panel2_1_state.value = newstate
     }
 
     fun updatePanel3State(newState: Panel3) {
@@ -375,7 +379,7 @@ class Cluster(
         panel1State.value = Panel1.none
         panel2State.value = Panel2.media
         panel3State.value = Panel3.none
-        panel3_1_state.value = ClusterComponent(ComponentType.NoMedia, ComponentSize.Large)
+        panel2_1_state.value = ClusterComponent(ComponentType.NoMedia, ComponentSize.Medium)
         mediaPlayerState.value = MediaPlayerState.nomedia
     }
 
@@ -452,24 +456,24 @@ class Cluster(
         when {
             hasActivePhoneCall -> {
                 if (phoneCallState == PhoneCallState.incall) {
-                    updatePanel3_1_state(
-                        ClusterComponent(ComponentType.InCall, ComponentSize.Large)
+                    updatePanel2_1_state(
+                        ClusterComponent(ComponentType.InCall, ComponentSize.Medium)
                     )
                 } else {
-                    updatePanel3_1_state(ClusterComponent(ComponentType.Call, ComponentSize.Large))
+                    updatePanel2_1_state(ClusterComponent(ComponentType.Call, ComponentSize.Medium))
                 }
                 // To support alternate designs
                 updatePanel2State(Panel2.phone)
             }
             navEnabled -> {
-                updatePanel3_1_state(
-                    ClusterComponent(ComponentType.Navigation, ComponentSize.Large)
+                updatePanel2_1_state(
+                    ClusterComponent(ComponentType.Navigation, ComponentSize.Medium)
                 )
                 // To support alternate designs
                 updatePanel2State(Panel2.nav)
             }
             hasValidMediaData(mediaData) -> {
-                updatePanel3_1_state(ClusterComponent(ComponentType.Media, ComponentSize.Large))
+                updatePanel2_1_state(ClusterComponent(ComponentType.Media, ComponentSize.Medium))
                 // To support alternate designs
                 updatePanel2State(Panel2.media)
             }
@@ -634,6 +638,12 @@ class Cluster(
         DesignDocOverride(designDocId) {
             ClusterDoc.AndroidMain(
                 viewMode = ViewMode.normal,
+                panel2_1 = {
+                    DynamicClusterComponent(
+                        componentType = panel2_1_state.value.type,
+                        componentSize = panel2_1_state.value.size,
+                    )
+                },
                 panel3_1 = {
                     DynamicClusterComponent(
                         componentType = panel3_1_state.value.type,
@@ -869,10 +879,13 @@ class Cluster(
             )
             null
         } else {
+            // Get Turn by turn Activity Intent for current doc.
             val intent =
-                Intent("android.intent.action.MAIN")
-                    .addCategory("android.car.cluster.NAVIGATION")
-                    .setPackage(packageName)
+                if (designDocId.id == "CuF1b1eAIukB6YszX6B5OZ") {
+                    getTurnCardNavigationActivityIntent()
+                } else {
+                    getNavigationActivityIntent()
+                }
             val resolveList: List<ResolveInfo> =
                 application.packageManager.queryIntentActivitiesAsUser(
                     intent,
@@ -888,6 +901,21 @@ class Cluster(
             }
         }
     }
+
+    private fun getNavigationActivityIntent() =
+        Intent()
+            .setComponent(
+                ComponentName("com.google.android.apps.maps", "com.google.android.maps.NAVIGATION")
+            )
+
+    private fun getTurnCardNavigationActivityIntent() =
+        Intent()
+            .setComponent(
+                ComponentName(
+                    "com.google.android.apps.maps",
+                    "com.google.android.maps.TurnCardClusterActivity",
+                )
+            )
 
     private fun logIfDebuggable(msg: String) {
         if (Log.isLoggable(TAG, Log.DEBUG)) {

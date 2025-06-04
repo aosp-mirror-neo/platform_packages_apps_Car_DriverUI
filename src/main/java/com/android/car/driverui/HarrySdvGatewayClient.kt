@@ -20,6 +20,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.google.displaysafety.harry.ChangeContainerConfigurationRequest
+import com.google.displaysafety.harry.ChangeVariantRequest
 import com.google.displaysafety.harry.DesignTokenUpdateRequest
 import com.google.displaysafety.harry.DocumentSwitchedRequest
 import com.google.displaysafety.harry.DocumentUpdatedRequest
@@ -209,7 +210,13 @@ class HarrySdvGatewayClient(
         }
         coroutineScope.launch(Dispatchers.IO) {
             try {
-                val response = stub!!
+                val response =
+                    stub!!.changeVariant(
+                        ChangeVariantRequest.newBuilder()
+                            .setNodeId(nodeId)
+                            .setVariantSpec(variantSpec)
+                            .build()
+                    )
                 if (Log.isLoggable(TAG, Log.DEBUG)) {
                     Log.d(TAG, "variantSwitch: response $response")
                 }

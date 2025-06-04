@@ -20,6 +20,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.android.car.driverui.HarrySdvGatewayClient.Companion.TAG
 import com.google.displaysafety.harry.ChangeContainerConfigurationRequest
+import com.google.displaysafety.harry.ChangeVariantRequest
 import com.google.displaysafety.harry.DesignTokenUpdateRequest
 import com.google.displaysafety.harry.DocumentSwitchedRequest
 import com.google.displaysafety.harry.DocumentUpdatedRequest
@@ -132,7 +133,13 @@ class HarryGrpcClient(
     override fun variantSwitch(nodeId: String, variantSpec: String) {
         coroutineScope.launch(Dispatchers.IO) {
             try {
-                val response = stub!!
+                val response =
+                    stub!!.changeVariant(
+                        ChangeVariantRequest.newBuilder()
+                            .setNodeId(nodeId)
+                            .setVariantSpec(variantSpec)
+                            .build()
+                    )
                 if (Log.isLoggable(TAG, Log.DEBUG)) {
                     Log.d(TAG, "variantSwitch: response $response")
                 }
