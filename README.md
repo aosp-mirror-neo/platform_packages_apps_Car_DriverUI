@@ -33,11 +33,11 @@ repo sync -cq
 See [Integration guide]([https://source.android.com/docs/automotive/unbundled_apps/integration]) for more info about unbundled and Google source.
 
 ### Internal
-Unbundled codebase from development(internal) branch **car-apps-dev**. This branch is internal to Google and is used for DriverUI development.
+Unbundled codebase from development(internal) branch **main-car-apps-dev**. This branch is internal to Google and is used for DriverUI development.
 
 ```shell
-mkdir car-apps-dev && cd car-apps-dev
-repo init -u sso://googleplex-android.git.corp.google.com/platform/manifest -b car-apps-dev -g car-apps-gradle && repo sync -cq
+mkdir main-car-apps-dev && cd main-car-apps-dev
+repo init -u sso://googleplex-android.git.corp.google.com/platform/manifest -b main-car-apps-dev -g car-apps-gradle && repo sync -cq
 ```
 
 ## Building the DriverUI
