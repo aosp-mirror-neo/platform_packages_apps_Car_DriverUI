@@ -19,11 +19,12 @@ package com.android.car.driverui
 import android.app.Application
 import android.car.CarAppFocusManager
 import android.content.Context
-import android.telephony.TelephonyManager
+import android.telecom.Call
 import com.android.car.driverui.appcard.AppCardPresenter
 import com.android.car.driverui.appcard.AppCardViewModel
 import com.android.car.driverui.figma.cluster.Cluster
 import com.android.car.driverui.figma.common.States
+import com.android.car.driverui.telephony.CallData
 import com.android.designcompose.DesignComposeCallbacks
 import com.android.designcompose.common.DesignDocId
 import org.junit.Before
@@ -68,7 +69,7 @@ class ClusterTest {
                 designDocId,
                 appContext,
                 appCardPresenter,
-                encodeDataInPixels = false
+                encodeDataInPixels = false,
             )
     }
 
@@ -122,15 +123,16 @@ class ClusterTest {
         assert(cluster.mediaPlayerState.value == States.MediaPlayerState.nomedia)
     }
 
-    fun mockPhoneData(): PhoneData {
-        val phoneData = PhoneData()
-        phoneData.callState = TelephonyManager.CALL_STATE_IDLE
-        phoneData.connectTimeMillis = 0
-        phoneData.phoneNumber = "1234567890"
-        phoneData.callerName = "Mock User"
-        phoneData.callerAvatarUri = null
-        phoneData.connectTimeMillis = 0
-        return phoneData
+    fun mockPhoneData(): CallData {
+        return CallData(
+            phoneNumber = "1234",
+            state = Call.STATE_ACTIVE,
+            duration = 1L,
+            isRinging = false,
+            isConnected = true,
+            callerName = "Caller",
+            callerAvatarUri = "",
+        )
     }
 
     fun mockMediaData(): MediaData {

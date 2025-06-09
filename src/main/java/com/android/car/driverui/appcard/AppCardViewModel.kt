@@ -56,7 +56,7 @@ class AppCardViewModel(application: Application) :
             Size(imageSize, imageSize),
             Size(buttonImageSize, buttonImageSize),
             Size(headerImageSize, headerImageSize),
-            application.resources.getInteger(R.integer.app_card_min_buttons)
+            application.resources.getInteger(R.integer.app_card_min_buttons),
         )
     private val keysIndex = mutableStateMapOf<String, Int>()
     private val availableCardIds = mutableListOf<String>()
@@ -166,6 +166,7 @@ class AppCardViewModel(application: Application) :
 
     private fun getKey(applicationIdentifier: ApplicationIdentifier, appCardId: String) =
         "$applicationIdentifier : $appCardId"
+
     private fun getKey(appCard: AppCardContainer) = "${appCard.appId} : ${appCard.appCard.id}"
 
     private fun getKey(component: AppCardComponentContainer) =

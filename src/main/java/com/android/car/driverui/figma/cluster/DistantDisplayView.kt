@@ -40,6 +40,7 @@ class DistantDisplayView : RelativeLayout {
 
         /** Called when surface view is updated */
         fun onSurfaceViewUpdated(view: SurfaceView?)
+
         fun onVisibilityUpdated(visible: Boolean)
     }
 
@@ -53,7 +54,7 @@ class DistantDisplayView : RelativeLayout {
     constructor(
         context: Context,
         lis: OnViewChangeListener,
-        state: States.DistantDisplayState
+        state: States.DistantDisplayState,
     ) : super(context) {
         viewChangeListener = lis
         currentState = state
@@ -103,6 +104,7 @@ class DistantDisplayView : RelativeLayout {
     fun getOnOnSurfaceChangeListener() =
         object : OnSurfaceChangeListener {
             override fun onSurfaceViewUpdated(view: SurfaceView?) = updateState(view)
+
             override fun onVisibilityUpdated(visible: Boolean) {
                 if (visible) {
                     visibility = VISIBLE
@@ -123,13 +125,13 @@ class DistantDisplayView : RelativeLayout {
                 parent.removeView(view)
                 this.addView(
                     view,
-                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
                 )
             }
                 ?: run {
                     this.addView(
                         view,
-                        LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+                        LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
                     )
                 }
 

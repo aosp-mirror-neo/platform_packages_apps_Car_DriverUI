@@ -27,7 +27,7 @@ class HarrySdvServiceDiscovery(
     private val appName: String,
     private val sdvJni: SdvConnectionManager,
     private val servicePackage: String,
-    private val serviceName: String
+    private val serviceName: String,
 ) {
 
     companion object {
@@ -56,7 +56,7 @@ class HarrySdvServiceDiscovery(
                 sdvJni.nativeInitSdvComms(
                     "DRIVERUI-7890123456".toByteArray(Charsets.UTF_8),
                     appPackage,
-                    appName
+                    appName,
                 )
             val status = SdvGatewayStatus.parseFrom(statusBytes)
             if (!status.success) {

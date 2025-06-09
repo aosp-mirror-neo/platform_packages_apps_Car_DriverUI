@@ -33,7 +33,7 @@ class States {
         full,
         low,
         verylow,
-        unselected
+        unselected,
     }
 
     enum class DistantDisplayState {
@@ -45,36 +45,36 @@ class States {
 
     enum class RegenState {
         on,
-        off
+        off,
     }
 
     enum class ChargingState {
         on,
-        off
+        off,
     }
 
     enum class AudioState {
         Media,
         EstablishedCall,
         IncomingCall,
-        NoAudio
+        NoAudio,
     }
 
     enum class NavState {
         NoNav,
-        Navigation
+        Navigation,
     }
 
     enum class PowerGaugeState {
         Charging,
         DrivingNeutral,
         DrivingCharging,
-        Consumption
+        Consumption,
     }
 
     enum class HeartbeatState {
         True,
-        False
+        False,
     }
 
     enum class Panel1 {
@@ -109,13 +109,13 @@ class States {
     enum class PhoneCallState {
         incall,
         incoming,
-        nocall
+        nocall,
     }
 
     enum class MediaPlayerState {
         on,
         loading,
-        nomedia
+        nomedia,
     }
 
     // Names will be stringified and require exact match with design

@@ -33,8 +33,10 @@
   <uses-permission android:name="android.car.permission.CAR_MONITOR_INPUT"/>
   <uses-permission android:name="android.car.permission.CAR_INFO" />
   <uses-permission android:name="android.permission.ACTIVITY_EMBEDDING" tools:ignore="ProtectedPermissions" />
+  <uses-permission android:name="android.permission.CONTROL_INCALL_EXPERIENCE" tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS" tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS_FULL" tools:ignore="ProtectedPermissions" />
+  <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
   <uses-permission android:name="android.permission.MEDIA_CONTENT_CONTROL" tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
@@ -94,6 +96,24 @@
 
     <service android:name=".UserProxyService"
         android:exported="false"/>
+
+    <service android:name="com.android.car.driverui.telephony.InCallServiceImpl"
+            android:directBootAware="true"
+            android:enabled="true"
+            android:singleUser="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE"
+            android:exported="true">
+      <!-- The home app does not display the in-call UI. This is handled by the
+      Dialer application.-->
+      <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="false"/>
+      <meta-data android:name="android.telecom.IN_CALL_SERVICE_CAR_MODE_UI"
+              android:value="false"/>
+      <meta-data android:name="android.telecom.INCLUDE_SELF_MANAGED_CALLS"
+              android:value="true"/>
+      <intent-filter>
+        <action android:name="android.telecom.InCallService"/>
+      </intent-filter>
+    </service>
 
     <activity
         android:name=".MainActivity"

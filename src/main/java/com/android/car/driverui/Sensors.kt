@@ -31,7 +31,7 @@ class Sensors private constructor() {
         NEUTRAL,
         REVERSE,
         DRIVE,
-        PARK
+        PARK,
     }
 
     init {
@@ -77,7 +77,7 @@ class Sensors private constructor() {
                 "Gear Selection",
                 VehiclePropertyIds.GEAR_SELECTION,
                 GLOBAL_AREA_ID,
-                CarPropertyManager.SENSOR_RATE_ONCHANGE
+                CarPropertyManager.SENSOR_RATE_ONCHANGE,
             ) { value: CarPropertyValue<*> ->
                 val gear = value.value as Int
                 if (gear and VehicleGear.GEAR_REVERSE != 0) {
@@ -98,7 +98,7 @@ class Sensors private constructor() {
                 "EV Battery Level",
                 VehiclePropertyIds.EV_BATTERY_LEVEL,
                 GLOBAL_AREA_ID,
-                CarPropertyManager.SENSOR_RATE_UI
+                CarPropertyManager.SENSOR_RATE_UI,
             ) { value: CarPropertyValue<*> ->
                 value.value as Float
             }
@@ -107,7 +107,7 @@ class Sensors private constructor() {
                 "Charge Port Connected",
                 VehiclePropertyIds.EV_CHARGE_PORT_CONNECTED,
                 GLOBAL_AREA_ID,
-                CarPropertyManager.SENSOR_RATE_ONCHANGE
+                CarPropertyManager.SENSOR_RATE_ONCHANGE,
             ) { value: CarPropertyValue<*> ->
                 value.value as Boolean
             }
@@ -118,7 +118,7 @@ class Sensors private constructor() {
                 "EV Battery Instantaneous Charge Rate",
                 VehiclePropertyIds.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE,
                 GLOBAL_AREA_ID,
-                CarPropertyManager.SENSOR_RATE_UI
+                CarPropertyManager.SENSOR_RATE_UI,
             ) { value: CarPropertyValue<*> ->
                 value.value as Float
             }
@@ -129,7 +129,7 @@ class Sensors private constructor() {
                 "Range Remaining",
                 VehiclePropertyIds.RANGE_REMAINING,
                 GLOBAL_AREA_ID,
-                CarPropertyManager.SENSOR_RATE_UI
+                CarPropertyManager.SENSOR_RATE_UI,
             ) { value: CarPropertyValue<*> ->
                 value.value as Float
             }
@@ -138,7 +138,7 @@ class Sensors private constructor() {
                 "Perf Odometer",
                 VehiclePropertyIds.PERF_ODOMETER,
                 GLOBAL_AREA_ID,
-                CarPropertyManager.SENSOR_RATE_UI
+                CarPropertyManager.SENSOR_RATE_UI,
             ) { value: CarPropertyValue<*> ->
                 value.value as Float
             }
@@ -147,7 +147,7 @@ class Sensors private constructor() {
                 "Distance Display Units",
                 VehiclePropertyIds.DISTANCE_DISPLAY_UNITS,
                 GLOBAL_AREA_ID,
-                CarPropertyManager.SENSOR_RATE_ONCHANGE
+                CarPropertyManager.SENSOR_RATE_ONCHANGE,
             ) { value: CarPropertyValue<*> ->
                 value.value as Int
             }
@@ -156,7 +156,7 @@ class Sensors private constructor() {
                 "Outside Temperature",
                 VehiclePropertyIds.ENV_OUTSIDE_TEMPERATURE,
                 GLOBAL_AREA_ID,
-                CarPropertyManager.SENSOR_RATE_ONCHANGE
+                CarPropertyManager.SENSOR_RATE_ONCHANGE,
             ) { value: CarPropertyValue<*> ->
                 value.value as Float
             }
@@ -165,7 +165,7 @@ class Sensors private constructor() {
                 "Temperature Units",
                 VehiclePropertyIds.HVAC_TEMPERATURE_DISPLAY_UNITS,
                 GLOBAL_AREA_ID,
-                CarPropertyManager.SENSOR_RATE_ONCHANGE
+                CarPropertyManager.SENSOR_RATE_ONCHANGE,
             ) { value: CarPropertyValue<*> ->
                 value.value as Int
             }

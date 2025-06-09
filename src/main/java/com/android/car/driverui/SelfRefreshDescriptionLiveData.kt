@@ -112,8 +112,7 @@ class SelfRefreshDescriptionLiveData(
 
     companion object {
         fun formatCallDuration(connectTime: Long): String {
-            val duration = if (connectTime > 0) (System.currentTimeMillis() - connectTime) else 0
-            return DateUtils.formatElapsedTime(duration / 1000)
+            return DateUtils.formatElapsedTime(connectTime / 1000)
         }
     }
 }

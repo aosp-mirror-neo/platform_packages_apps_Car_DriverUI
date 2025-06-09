@@ -32,7 +32,7 @@ import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.UserHandle
-import android.telephony.TelephonyManager
+import android.telecom.Call
 import android.util.Log
 import android.view.SurfaceView
 import android.view.View
@@ -58,7 +58,6 @@ import com.android.car.driverui.DateTimeViewModel
 import com.android.car.driverui.LongValueRGBEncoder
 import com.android.car.driverui.MainActivity
 import com.android.car.driverui.MediaData
-import com.android.car.driverui.PhoneData
 import com.android.car.driverui.R
 import com.android.car.driverui.SelfRefreshDescriptionLiveData
 import com.android.car.driverui.appcard.AppCardPresenter
@@ -74,6 +73,7 @@ import com.android.car.driverui.figma.common.States.PhoneCallState
 import com.android.car.driverui.figma.common.States.ViewMode
 import com.android.car.driverui.figma.common.States.WeatherState
 import com.android.car.driverui.figma.common.VirtualDisplay
+import com.android.car.driverui.telephony.CallData
 import com.android.designcompose.ComponentReplacementContext
 import com.android.designcompose.DesignComposeCallbacks
 import com.android.designcompose.DesignDocOverride
@@ -112,7 +112,7 @@ class Cluster(
 ) {
     private var maps: VirtualDisplay? = null
     val mediaDataMutableState: MutableState<MediaData?> = mutableStateOf(null)
-    val phoneDataMutableState: MutableState<PhoneData?> = mutableStateOf(null)
+    val phoneDataMutableState: MutableState<CallData?> = mutableStateOf(null)
     private lateinit var currentStateFun: ((States.DistantDisplayState) -> Unit)
     private var distantDisplayView: DistantDisplayView? = null
     private var receiver: BroadcastReceiver? = null
@@ -260,7 +260,7 @@ class Cluster(
 
             // Data encoded in pixels
             @Design(node = "#android/encoded-data")
-            encodedData:  (ImageReplacementContext) -> Bitmap?,
+            encodedData: (ImageReplacementContext) -> Bitmap?,
 
             // heartbeat
             @DesignVariant(property = "#heartbeat") heartbeatState: HeartbeatState,
@@ -292,7 +292,7 @@ class Cluster(
         }
     }
 
-    fun setPhoneData(data: PhoneData?) {
+    fun setPhoneData(data: CallData?) {
         phoneDataMutableState.value = data
     }
 
@@ -329,6 +329,7 @@ class Cluster(
         Log.i(TAG, "Gear selection: $gearSelection")
 
         val navEnabled = vehicleState.navigationStateEnabled.value
+
         val rangeUnits = vehicleState.distanceUnit.getDistanceDisplayUnitString()
         val rangeRemaining =
             when (vehicleState.distanceUnit.value) {
@@ -359,16 +360,16 @@ class Cluster(
         val mediaData: MediaData? = mediaDataMutableState.value
         var audioState = mediaData?.let { States.AudioState.Media } ?: States.AudioState.NoAudio
 
-        val phoneData: PhoneData? = phoneDataMutableState.value
-        val telephonyState = phoneData?.callState ?: TelephonyManager.CALL_STATE_IDLE
+        val callData: CallData? = phoneDataMutableState.value
+        val callState = callData?.state ?: Call.STATE_DISCONNECTED
         var phoneCallState: PhoneCallState
 
-        when (telephonyState) {
-            TelephonyManager.CALL_STATE_RINGING -> {
+        when (callState) {
+            Call.STATE_RINGING -> {
                 audioState = States.AudioState.IncomingCall
                 phoneCallState = PhoneCallState.incoming
             }
-            TelephonyManager.CALL_STATE_OFFHOOK -> {
+            Call.STATE_ACTIVE -> {
                 audioState = States.AudioState.EstablishedCall
                 phoneCallState = PhoneCallState.incall
             }
@@ -377,8 +378,8 @@ class Cluster(
                 phoneCallState = PhoneCallState.nocall
             }
         }
-
-        val hasActivePhoneCall = telephonyState != TelephonyManager.CALL_STATE_IDLE
+        Log.d(TAG, "Call state in cluster: $callState")
+        val hasActivePhoneCall = callState != Call.STATE_DISCONNECTED
 
         // Initial panel states logic.
         // DriverUI mostly will use Panel2(right most panel), other two panels will be
@@ -409,39 +410,40 @@ class Cluster(
         currentStateFun = setDDState
 
         LaunchedEffect(Unit) {
-            receiver = object : BroadcastReceiver() {
-                override fun onReceive(p0: Context?, intent: Intent?) {
-                    val moveData: String = intent?.getStringExtra("move").toString()
-                    when (moveData) {
-                        "default" -> {
-                            currentStateFun(States.DistantDisplayState.default)
-                            Log.d(TAG, " changing state to default :")
+            receiver =
+                object : BroadcastReceiver() {
+                    override fun onReceive(p0: Context?, intent: Intent?) {
+                        val moveData: String = intent?.getStringExtra("move").toString()
+                        when (moveData) {
+                            "default" -> {
+                                currentStateFun(States.DistantDisplayState.default)
+                                Log.d(TAG, " changing state to default :")
+                            }
+                            "right" -> {
+                                currentStateFun(States.DistantDisplayState.dd_right)
+                                Log.d(TAG, " changing state to dd_right :")
+                            }
+                            "center" -> {
+                                currentStateFun(States.DistantDisplayState.dd_center)
+                                Log.d(TAG, " changing state to dd_center :")
+                            }
+                            "nav" -> {
+                                currentStateFun(States.DistantDisplayState.dd_nav)
+                                Log.d(TAG, " changing state to dd_nav :")
+                            }
                         }
-                        "right" -> {
-                            currentStateFun(States.DistantDisplayState.dd_right)
-                            Log.d(TAG, " changing state to dd_right :")
-                        }
-                        "center" -> {
-                            currentStateFun(States.DistantDisplayState.dd_center)
-                            Log.d(TAG, " changing state to dd_center :")
-                        }
-                        "nav" -> {
-                            currentStateFun(States.DistantDisplayState.dd_nav)
-                            Log.d(TAG, " changing state to dd_nav :")
-                        }
-                    }
-                    val keyEvent: String =
-                        intent?.getStringExtra("NOTIFY_DRIVER_UI_EXTRA_KEY").toString()
-                    when (keyEvent) {
-                        "WIDGET_MODE" -> {
-                            appCardViewModel.shiftAppCards()
-                        }
-                        "MOVE_NAV_VIEW" -> {
-                            currentStateFun(States.DistantDisplayState.dd_nav)
+                        val keyEvent: String =
+                            intent?.getStringExtra("NOTIFY_DRIVER_UI_EXTRA_KEY").toString()
+                        when (keyEvent) {
+                            "WIDGET_MODE" -> {
+                                appCardViewModel.shiftAppCards()
+                            }
+                            "MOVE_NAV_VIEW" -> {
+                                currentStateFun(States.DistantDisplayState.dd_nav)
+                            }
                         }
                     }
                 }
-            }
             if (loadDistantDisplayView) {
                 registerCustomKeyEventBroadcastReceiver(appContext, receiver as BroadcastReceiver)
             }
@@ -499,13 +501,13 @@ class Cluster(
                 mediaSourceIcon = mediaData?.sourceIcon,
                 mediaElapsedTime = mediaData?.elapsedTime ?: "",
                 mediaProgress = mediaProgressState,
-                phoneCallerName = phoneData?.callerName ?: "",
-                phoneCallerNumber = phoneData?.phoneNumber ?: "",
+                phoneCallerName = callData?.callerName ?: "",
+                phoneCallerNumber = callData?.phoneNumber ?: "",
                 phoneState = phoneCallState,
                 distantDisplayState = ddState,
                 phoneCallerImage = { ctx ->
                     AsyncImage(
-                        model = phoneData?.callerAvatarUri ?: "",
+                        model = callData?.callerAvatarUri ?: "",
                         placeholder =
                             painterResource(
                                 id = R.drawable.product_logo_avatar_anonymous_color_120
@@ -519,9 +521,7 @@ class Cluster(
                     )
                 },
                 phoneCallConnectTime =
-                    SelfRefreshDescriptionLiveData.formatCallDuration(
-                        phoneData?.connectTimeMillis ?: 0
-                    ),
+                    SelfRefreshDescriptionLiveData.formatCallDuration(callData?.duration ?: 0),
                 temp = "${vehicleState.outsideTemperature.value.roundToInt()}",
                 tempUnit = getTemperatureUnit(application, vehicleState.temperatureUnits.value),
                 weatherState = WeatherState.clear_sky_day,
@@ -643,50 +643,38 @@ class Cluster(
     // If currently focused app has no cluster activity, we indicate so.
     // Otherwise, we use the activity of the currently focused app
     // No application has focus. We use the default navigation app.
-    //
-    // This feature is currently disabled till SDK 35 becomes available.
-    // TODO(b/339909711): clean up once bumping the api level to 35
+    // This feature requires SDK 35 or above.
     private val navigationClusterActivity: ComponentName?
         get() {
-            // Comment out the following if set aaosLatestSdk=35
-            Log.w(MainActivity.TAG, "Navigation feature is currently disabled.")
-            return null
-            // Uncomment the following if set aaosLatestSdk=35
-            //            val focusOwnerPackageNames =
-            //
-            // appFocusManager?.getAppTypeOwner(CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION)
-            //            return if (focusOwnerPackageNames.isNullOrEmpty()) {
-            //                // No application has focus.  Cannot determine navigation cluster
-            // activity.
-            //                Log.i(
-            //                    MainActivity.TAG,
-            //                    "getNavigationClusterActivity(): no focus owner.  Activity not
-            // available."
-            //                )
-            //                return null
-            //            } else {
-            //                val clusterActivity = getComponentFromPackages(focusOwnerPackageNames)
-            //                if (clusterActivity == null) {
-            //                    // If currently focused app has no cluster activity, we indicate
-            // so.
-            //                    Log.i(
-            //                        MainActivity.TAG,
-            //                        "getNavigationClusterActivity(): focus owned by
-            // $focusOwnerPackageNames " +
-            //                            "but it has no cluster activity.  Activity not found."
-            //                    )
-            //                    return null
-            //                }
-            //                Log.i(MainActivity.TAG, "clusterActivity: $clusterActivity")
-            //                // Otherwise, we use the activity of the currently focused app
-            //                Log.i(
-            //                    MainActivity.TAG,
-            //                    "getNavigationClusterActivity(): focus owned and it has a cluster
-            // activity " +
-            //                        "-> using $focusOwnerPackageNames app"
-            //                )
-            //                clusterActivity
-            //            }
+            val focusOwnerPackageNames =
+                appFocusManager.getAppTypeOwner(CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION)
+            return if (focusOwnerPackageNames.isNullOrEmpty()) {
+                // No application has focus.  Cannot determine navigation cluster activity.
+                Log.i(
+                    MainActivity.TAG,
+                    "getNavigationClusterActivity(): no focus owner.  Activity not available.",
+                )
+                return null
+            } else {
+                val clusterActivity = getComponentFromPackages(focusOwnerPackageNames)
+                if (clusterActivity == null) {
+                    // If currently focused app has no cluster activity, we indicate so.
+                    Log.i(
+                        MainActivity.TAG,
+                        "getNavigationClusterActivity(): focus owned by $focusOwnerPackageNames " +
+                            "but it has no cluster activity.  Activity not found.",
+                    )
+                    return null
+                }
+                Log.i(MainActivity.TAG, "clusterActivity: $clusterActivity")
+                // Otherwise, we use the activity of the currently focused app
+                Log.i(
+                    MainActivity.TAG,
+                    "getNavigationClusterActivity(): focus owned and it has a cluster activity " +
+                        "-> using $focusOwnerPackageNames app",
+                )
+                clusterActivity
+            }
         }
 
     private fun getComponentFromPackages(packageNames: List<String>): ComponentName? {

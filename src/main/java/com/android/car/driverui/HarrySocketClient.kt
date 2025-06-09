@@ -149,10 +149,7 @@ class HarrySocketClient(
             .build()
     }
 
-    private fun createDesignTokenUpdateRequest(
-        theme: String,
-        variableMode: String,
-    ): HarryRequest {
+    private fun createDesignTokenUpdateRequest(theme: String, variableMode: String): HarryRequest {
         return HarryRequest.newBuilder()
             .setDesignTokenUpdateRequest(
                 DesignTokenUpdateRequest.newBuilder().setTheme(theme).setVariableMode(variableMode)
@@ -160,9 +157,7 @@ class HarrySocketClient(
             .build()
     }
 
-    private fun createLocaleUpdateRequest(
-        languageTag: String,
-    ): HarryRequest {
+    private fun createLocaleUpdateRequest(languageTag: String): HarryRequest {
         return HarryRequest.newBuilder()
             .setLocaleUpdateRequest(LocaleUpdateRequest.newBuilder().setLanguageTag(languageTag))
             .build()
