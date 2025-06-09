@@ -90,6 +90,8 @@ android {
     // to test DriverUI on Cuttlefish
     buildTypes { getByName("debug") { signingConfig = signingConfigs.getByName("debug") } }
 
+    dexOptions { javaMaxHeapSize = "6g" }
+
     buildFeatures {
         compose = true
         viewBinding = true
