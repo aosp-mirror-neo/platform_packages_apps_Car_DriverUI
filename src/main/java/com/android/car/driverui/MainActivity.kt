@@ -76,12 +76,8 @@ import com.android.designcompose.DesignDocSettings
 import com.android.designcompose.DesignSettings
 import com.android.designcompose.DesignVariableCollection
 import com.android.designcompose.DesignVariableModeValues
-import com.android.designcompose.LocalCustomizationContext
 import com.android.designcompose.LocalDesignDocSettings
-import com.android.designcompose.ShaderHelper
-import com.android.designcompose.ShaderHelper.toShaderUniformState
 import com.android.designcompose.common.DesignDocId
-import com.android.designcompose.setShaderTimeUniformState
 import com.android.designcompose.squoosh.SmartAnimateTransition
 import com.google.protobuf.ByteString
 import com.google.protobuf.InvalidProtocolBufferException
@@ -342,11 +338,6 @@ class MainActivity : ComponentActivity() {
         ) {
             DesignVariableCollection(theme.value.themeName) {
                 DesignVariableModeValues(themeModeMap) {
-                    // Enable Shaders support for Design Compose
-                    val iTimeFloatState = ShaderHelper.getShaderUniformTimeFloatState()
-                    LocalCustomizationContext.current.setShaderTimeUniformState(
-                        iTimeFloatState.toShaderUniformState(ShaderHelper.UNIFORM_TIME)
-                    )
                     // Key re-render the UI on locale config changes
                     key(locale.value) {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize().safeContentPadding()) {
