@@ -109,9 +109,6 @@ dependencies {
     // Display Safety proto files
     protobuf(files("proto"))
 
-    // Libraries needed for SDV-Gateway
-    implementation(files("src/main/libs/libsdvgatewayclient-java.jar"))
-
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.lifecycle.livedata.ktx)
@@ -136,6 +133,10 @@ dependencies {
     implementation(project(":car-telephony-common"))
     implementation(project(":car-app-card-host-lib"))
     implementation(project(":car-app-card-lib"))
+
+    // Stub of the SDV-Gateway client library. The actual implementation is installed in the
+    // location /apex/com.sdv.google.gateway.client/javalib/libsdvgatewayclient-java-sdk.jar
+    compileOnly(files("src/main/libs/libsdvgatewayclient-java-sdk.jar"))
 
     compileOnly(files(project.extra["lib_car_system_stubs"].toString()))
     compileOnly(files(project.extra["lib_system_stubs"].toString()))
