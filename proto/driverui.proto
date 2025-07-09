@@ -112,6 +112,36 @@ message LocaleUpdateRequest {
 // Response to LocaleUpdateRequest.
 message LocaleUpdateResponse {}
 
+message ChangeVariantRequest {
+  string node_id = 1;
+  string variant_spec = 2;
+}
+
+message ChangeVariantResponse {
+  enum Status {
+    STATUS_UNKNOWN = 0;
+    STATUS_OK = 1;
+    STATUS_INVALID_REQUEST = 2;
+  }
+  Status status = 1;
+}
+
+message ChangeContainerConfigurationRequest {
+  uint32 display_id = 1;
+  uint32 width = 2;
+  uint32 height = 3;
+  uint32 dpi = 4;
+}
+
+message ChangeContainerConfigurationResponse {
+  enum Status {
+    STATUS_UNKNOWN = 0;
+    STATUS_OK = 1;
+    STATUS_INVALID_REQUEST = 2;
+  }
+  Status status = 1;
+}
+
 message HarryRequest {
   oneof oneof {
     // Heartbeat.
@@ -128,6 +158,12 @@ message HarryRequest {
 
     // Request to change the current locale used in Harry.
     LocaleUpdateRequest locale_update_request = 5;
+
+    // Request to change HAR Variant on display configuration changes.
+    ChangeVariantRequest change_variant_request = 6;
+
+    // Request to send display configuration changes to HAR.
+    ChangeContainerConfigurationRequest change_container_configuration_request = 7;
   }
 }
 
@@ -145,6 +181,12 @@ message HarryResponse {
     DesignTokenUpdateResponse design_token_update_response = 4;
 
     LocaleUpdateResponse locale_update_response = 5;
+
+    // Variant Changed response.
+    ChangeVariantResponse change_variant_response = 6;
+
+    // Configurations changes applied response.
+    ChangeContainerConfigurationResponse change_container_configuration_response = 7;
   }
 }
 
@@ -168,4 +210,10 @@ service DriverUIService {
 
   // Request to change the current locale used in Harry.
   rpc LocaleUpdate(LocaleUpdateRequest) returns (LocaleUpdateResponse) {}
+
+  // Requests to swap a certain variant at a Figma node.
+  rpc ChangeVariant(ChangeVariantRequest) returns (ChangeVariantResponse) {}
+
+  // Requests to change the container (display/root node) configuration (dpi, size) in Harry.
+  rpc ChangeContainerConfiguration(ChangeContainerConfigurationRequest) returns (ChangeContainerConfigurationResponse) {}
 }

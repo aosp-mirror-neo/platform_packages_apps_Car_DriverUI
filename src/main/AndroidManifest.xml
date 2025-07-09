@@ -91,6 +91,9 @@
       android:usesCleartextTraffic="true">
 
     <uses-library
+        android:name="libsdvgatewayclient-java-sdk"
+        android:required="true" />
+    <uses-library
         android:name="com.google.android.car.displaycompat.service"
         android:required="false"/>
 

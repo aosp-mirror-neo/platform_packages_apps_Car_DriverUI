@@ -18,6 +18,9 @@ package com.android.car.driverui
 
 import android.os.SystemClock
 import android.util.Log
+import com.android.car.driverui.HarrySdvGatewayClient.Companion.TAG
+import com.google.displaysafety.harry.ChangeContainerConfigurationRequest
+import com.google.displaysafety.harry.ChangeVariantRequest
 import com.google.displaysafety.harry.DesignTokenUpdateRequest
 import com.google.displaysafety.harry.DocumentSwitchedRequest
 import com.google.displaysafety.harry.DocumentUpdatedRequest
@@ -123,6 +126,46 @@ class HarryGrpcClient(
                 Log.i(TAG, "localeUpdate: response $response")
             } catch (e: StatusException) {
                 Log.e(TAG, "localeUpdate: error: $e")
+            }
+        }
+    }
+
+    override fun variantSwitch(nodeId: String, variantSpec: String) {
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val response =
+                    stub!!.changeVariant(
+                        ChangeVariantRequest.newBuilder()
+                            .setNodeId(nodeId)
+                            .setVariantSpec(variantSpec)
+                            .build()
+                    )
+                if (Log.isLoggable(TAG, Log.DEBUG)) {
+                    Log.d(TAG, "variantSwitch: response $response")
+                }
+            } catch (e: StatusException) {
+                Log.e(TAG, "variantSwitch: error: $e")
+            }
+        }
+    }
+
+    override fun changeContainerConfiguration(width: Int, height: Int, dpi: Int, displayId: Int) {
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val response =
+                    stub!!.changeContainerConfiguration(
+                        ChangeContainerConfigurationRequest.newBuilder()
+                            .setWidth(width)
+                            .setHeight(height)
+                            .setDpi(dpi)
+                            .setDisplayId(displayId)
+                            .build()
+                    )
+                if (Log.isLoggable(TAG, Log.DEBUG)) {
+                    Log.d(TAG, "changeContainerConfigurations: response $response")
+                }
+            } catch (e: StatusException) {
+                Log.e(TAG, "changeContainerConfigurations: error: $e")
             }
         }
     }
