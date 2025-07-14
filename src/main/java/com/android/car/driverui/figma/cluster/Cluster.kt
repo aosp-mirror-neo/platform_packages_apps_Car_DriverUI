@@ -63,8 +63,6 @@ import com.android.car.driverui.appcard.AppCardPresenter
 import com.android.car.driverui.appcard.AppCardViewModel
 import com.android.car.driverui.appcard.ImageAppCardContainerState
 import com.android.car.driverui.figma.common.States
-import com.android.car.driverui.figma.common.States.ClusterComponent
-import com.android.car.driverui.figma.common.States.ComponentSize
 import com.android.car.driverui.figma.common.States.ComponentType
 import com.android.car.driverui.figma.common.States.HeartbeatState
 import com.android.car.driverui.figma.common.States.MediaPlayerState
@@ -124,14 +122,9 @@ class Cluster(
     val panel1State: MutableState<Panel1> = mutableStateOf(Panel1.none)
     val panel2State: MutableState<Panel2> = mutableStateOf(Panel2.media)
     val panel3State: MutableState<Panel3> = mutableStateOf(Panel3.none)
-    val panel2_1_state: MutableState<ClusterComponent> =
-        mutableStateOf(ClusterComponent(ComponentType.NoMedia, ComponentSize.Medium))
-    val panel3_1_state: MutableState<ClusterComponent> =
-        mutableStateOf(ClusterComponent(ComponentType.None, ComponentSize.Large))
-    val panel3_2_state: MutableState<ClusterComponent> =
-        mutableStateOf(ClusterComponent(ComponentType.None, ComponentSize.Large))
-    val panel3_3_state: MutableState<ClusterComponent> =
-        mutableStateOf(ClusterComponent(ComponentType.None, ComponentSize.Large))
+    val panel1ComponentState: MutableState<ComponentType> = mutableStateOf(ComponentType.None)
+    val panel2ComponentState: MutableState<ComponentType> = mutableStateOf(ComponentType.NoMedia)
+    val panel3ComponentState: MutableState<ComponentType> = mutableStateOf(ComponentType.None)
     val mediaPlayerState: MutableState<MediaPlayerState> = mutableStateOf(MediaPlayerState.nomedia)
     private val pixelEncodedData: MutableState<Long> = mutableStateOf(0L)
     private var pixelEncodedBitmap: Bitmap? = null
@@ -222,21 +215,16 @@ class Cluster(
             // The current view mode
             @DesignVariant(property = "#view-mode") viewMode: ViewMode,
             // Future V2 Panels
-
             @DesignVariant(property = "#panel-1") panel1: Panel1,
             @DesignVariant(property = "#panel-2") panel2: Panel2,
             @DesignVariant(property = "#panel-3") panel3: Panel3,
 
-            // Redesigned Panels: These are the Components of Panel3 which is right most
-            // panel in Cluster. Panel1 and Panel2 are rendered by HAR.
-            // Panel3_1, Panel3_2 and Panel3_3 can be used to render any component like
-            // media, telephony, maps etc in small, medium or large sizes depending upon
-            // available size.
-            // TDODO b/422727756: Create all size Variants for #Android-Stage Components.
-            @Design(node = "#panel2-1") panel2_1: @Composable (ComponentReplacementContext) -> Unit,
-            @Design(node = "#panel3-1") panel3_1: @Composable (ComponentReplacementContext) -> Unit,
-            @Design(node = "#panel3-2") panel3_2: @Composable (ComponentReplacementContext) -> Unit,
-            @Design(node = "#panel3-3") panel3_3: @Composable (ComponentReplacementContext) -> Unit,
+            // Redesigned Panels:
+            // panel1Component, panel2Component and panel3Component can be used to render any
+            // components like media, telephony, maps, etc. depending on the size from Figma.
+            @DesignVariant(property = "#panel1") panel1Component: ComponentType,
+            @DesignVariant(property = "#panel2") panel2Component: ComponentType,
+            @DesignVariant(property = "#panel3") panel3Component: ComponentType,
 
             // Distant Display
             @Design(node = "#distantdisplay/rootdisplay")
@@ -254,47 +242,6 @@ class Cluster(
             // heartbeat
             @DesignVariant(property = "#heartbeat") heartbeatState: HeartbeatState,
 
-            // Media details
-            @DesignVariant(property = "#media") mediaPlayerState: MediaPlayerState,
-            @Design(node = "#media/title") mediaTitle: String,
-            @Design(node = "#media/artist") mediaArtist: String,
-            @Design(node = "#media/source-icon") mediaSourceIcon: Bitmap?,
-            @Design(node = "#media/album-art") mediaAlbumArt: Bitmap?,
-            @Design(node = "#media/elapsed-time") mediaElapsedTime: String,
-            @Design(node = "#media/progress") mediaProgress: MeterState,
-
-            // Phone call details
-            @Design(node = "#phone/caller") phoneCallerName: String,
-            @Design(node = "#phone/number") phoneCallerNumber: String,
-            @Design(node = "#phone/callerimage")
-            phoneCallerImage: @Composable (ComponentReplacementContext) -> Unit,
-            @Design(node = "#phone/duration") phoneCallConnectTime: String,
-            @DesignVariant(property = "#phone/state") phoneState: PhoneCallState,
-
-            // Weather
-            @Design(node = "#weather/temp") temp: String,
-            @Design(node = "#weather/temp-unit") tempUnit: String,
-            @DesignVariant(property = "#weather") weatherState: WeatherState,
-
-            // Date time
-            @Design(node = "#date-time/date") date: String,
-            @Design(node = "#date-time/time") time: String,
-            @Design(node = "#date-time/time-ampm") ampm: String,
-            @Design(node = "#ambient/time") ambientTime: String,
-
-            // Maps
-            @Design(node = "#driving/map-view")
-            maps: @Composable (ComponentReplacementContext) -> Unit,
-        )
-
-        // Cluster Component which can be Media, Telephony, Navigation depending on the type.
-        @DesignComponent(node = "Component")
-        fun ClusterComponent(
-            @DesignVariant(property = "Type") componentType: ComponentType,
-            @DesignVariant(property = "Size") componentSize: ComponentSize,
-            // We are repeating media/telephony nodes here because Design Compose doesn't update
-            // node values passed outside the Customization scope.
-            // Bug: https://github.com/google/automotive-design-compose/issues/2181
             // Media details
             @DesignVariant(property = "#media") mediaPlayerState: MediaPlayerState,
             @Design(node = "#media/title") mediaTitle: String,
@@ -366,8 +313,8 @@ class Cluster(
         panel2State.value = newState
     }
 
-    fun updatePanel2_1_state(newstate: ClusterComponent) {
-        panel2_1_state.value = newstate
+    fun updatePanel2ComponentState(newstate: ComponentType) {
+        panel2ComponentState.value = newstate
     }
 
     fun updatePanel3State(newState: Panel3) {
@@ -378,7 +325,7 @@ class Cluster(
         panel1State.value = Panel1.none
         panel2State.value = Panel2.media
         panel3State.value = Panel3.none
-        panel2_1_state.value = ClusterComponent(ComponentType.NoMedia, ComponentSize.Medium)
+        panel2ComponentState.value = ComponentType.NoMedia
         mediaPlayerState.value = MediaPlayerState.nomedia
     }
 
@@ -455,24 +402,20 @@ class Cluster(
         when {
             hasActivePhoneCall -> {
                 if (phoneCallState == PhoneCallState.incall) {
-                    updatePanel2_1_state(
-                        ClusterComponent(ComponentType.InCall, ComponentSize.Medium)
-                    )
+                    updatePanel2ComponentState(ComponentType.InCall)
                 } else {
-                    updatePanel2_1_state(ClusterComponent(ComponentType.Call, ComponentSize.Medium))
+                    updatePanel2ComponentState(ComponentType.Call)
                 }
                 // To support alternate designs
                 updatePanel2State(Panel2.phone)
             }
             navEnabled -> {
-                updatePanel2_1_state(
-                    ClusterComponent(ComponentType.Navigation, ComponentSize.Medium)
-                )
+                updatePanel2ComponentState(ComponentType.Navigation)
                 // To support alternate designs
                 updatePanel2State(Panel2.nav)
             }
             hasValidMediaData(mediaData) -> {
-                updatePanel2_1_state(ClusterComponent(ComponentType.Media, ComponentSize.Medium))
+                updatePanel2ComponentState(ComponentType.Media)
                 // To support alternate designs
                 updatePanel2State(Panel2.media)
             }
@@ -572,95 +515,12 @@ class Cluster(
                 )
             }
 
-        @Composable
-        fun DynamicClusterComponent(componentType: ComponentType, componentSize: ComponentSize) {
-            ClusterDoc.ClusterComponent(
-                componentType = componentType,
-                componentSize = componentSize,
-                date = date,
-                time = time,
-                ampm = ampm,
-                mediaPlayerState = mediaPlayerState.value,
-                ambientTime = ambientTime,
-                mediaTitle = mediaData?.title ?: "",
-                mediaArtist = mediaData?.artist ?: "",
-                mediaAlbumArt = mediaData?.albumArt,
-                mediaSourceIcon = mediaData?.sourceIcon,
-                mediaElapsedTime = mediaData?.elapsedTime ?: "",
-                mediaProgress = mediaProgressState,
-                phoneCallerName = callData?.callerName ?: "",
-                phoneCallerNumber = callData?.phoneNumber ?: "",
-                phoneState = phoneCallState,
-                phoneCallerImage = { ctx ->
-                    AsyncImage(
-                        model = callData?.callerAvatarUri ?: "",
-                        placeholder =
-                            painterResource(
-                                id = R.drawable.product_logo_avatar_anonymous_color_120
-                            ),
-                        error =
-                            painterResource(
-                                id = R.drawable.product_logo_avatar_anonymous_color_120
-                            ),
-                        contentDescription = "Phone caller image",
-                        modifier = ctx.layoutModifier.fillMaxSize().clip(CircleShape),
-                    )
-                },
-                phoneCallConnectTime =
-                    SelfRefreshDescriptionLiveData.formatCallDuration(callData?.duration ?: 0),
-                temp = "${vehicleState.outsideTemperature.value.roundToInt()}",
-                tempUnit = getTemperatureUnit(application, vehicleState.temperatureUnits.value),
-                weatherState = WeatherState.clear_sky_day,
-                maps = { ctx ->
-                    if (navEnabled) {
-                        Log.i(TAG, "navigation enabled")
-                        var navigationActivity: ComponentName? = navigationClusterActivity
-                        if (navigationActivity != null) {
-                            Log.i(
-                                TAG,
-                                "Showing NavigationActivity ${navigationActivity.flattenToString()}",
-                            )
-                            maps?.NestedVirtualDisplayView(
-                                modifier = ctx.layoutModifier,
-                                getActivityInfo(LocalContext.current, navigationActivity),
-                                "Cluster Navigation display",
-                                true,
-                            )
-                        } else {
-                            Log.e(TAG, "Cluster activity not set in service. No nav.")
-                        }
-                    }
-                },
-            )
-        }
-
         DesignDocOverride(designDocId) {
             ClusterDoc.AndroidMain(
                 viewMode = ViewMode.normal,
-                panel2_1 = {
-                    DynamicClusterComponent(
-                        componentType = panel2_1_state.value.type,
-                        componentSize = panel2_1_state.value.size,
-                    )
-                },
-                panel3_1 = {
-                    DynamicClusterComponent(
-                        componentType = panel3_1_state.value.type,
-                        componentSize = panel3_1_state.value.size,
-                    )
-                },
-                panel3_2 = {
-                    DynamicClusterComponent(
-                        componentType = panel3_2_state.value.type,
-                        componentSize = panel3_2_state.value.size,
-                    )
-                },
-                panel3_3 = {
-                    DynamicClusterComponent(
-                        componentType = panel3_3_state.value.type,
-                        componentSize = panel3_3_state.value.size,
-                    )
-                },
+                panel1Component = panel1ComponentState.value,
+                panel2Component = panel2ComponentState.value,
+                panel3Component = panel3ComponentState.value,
                 panel1 = panel1State.value,
                 panel2 = panel2State.value,
                 panel3 = panel3State.value,
