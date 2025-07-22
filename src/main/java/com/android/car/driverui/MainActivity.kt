@@ -48,17 +48,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -112,6 +115,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var appCardServiceManager: AppCardServiceManager
 
     private val themeMutableState = mutableStateOf<States.Theme>(States.Theme.MainTheme)
+
+    // For testing only: This is used to switch HAR UI Variants with KeyEvents.
+    private val harVariantMutableState = mutableStateOf<States.HarVariant>(States.HarVariant.Retro)
+    private val harVariantNodeId = "#HAR-UI"
 
     private val userConnectionMap: HashMap<Int, UserProxyServiceConnection> = HashMap()
 
@@ -267,14 +274,7 @@ class MainActivity : ComponentActivity() {
                             getTlsChannelCredentials(),
                             lifecycleScope,
                         )
-                    1 ->
-                        HarrySocketClient(
-                            getString(R.string.har_ip),
-                            resources.getInteger(R.integer.har_port),
-                            lifecycleScope,
-                        )
-                    2 -> HarrySdvRpcClient.create(this, getTlsChannelCredentials(), lifecycleScope)
-                    3 -> HarrySdvGatewayClient(this, lifecycleScope)
+                    1 -> HarrySdvGatewayClient(this, lifecycleScope)
                     else -> {
                         Log.w(TAG, "Unexpected har_client_type=$harClientType.")
                         null
@@ -289,9 +289,16 @@ class MainActivity : ComponentActivity() {
     fun MainContent(clusterDoc: Cluster) {
         // Current app configuration
         val localConfigs = LocalConfiguration.current
+        val contentWidth = remember { mutableIntStateOf(0) }
+        val contentHeight = remember { mutableIntStateOf(0) }
+        val screenDpi = localConfigs.densityDpi
+        val localDensity = LocalDensity.current
+
+        // This updates HAR UI Variants to Retro or Modern.
+        val harVariant = remember { harVariantMutableState }
         // The variable theme (collection) override to use from Figma
         val theme = remember { themeMutableState }
-        // The Light/Dark mode override
+        // The Light/Dark mode overridecd
         val mode = remember { mutableStateOf(States.VariableMode.Dark) }
         // Currently selected locale.
         val locale =
@@ -333,14 +340,22 @@ class MainActivity : ComponentActivity() {
                 DesignVariableModeValues(themeModeMap) {
                     // Key re-render the UI on locale config changes
                     key(locale.value) {
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize().safeContentPadding()) {
                             // Cluster UI
+                            val maxWidth = this.maxWidth
+                            val maxHeight = this.maxHeight
+                            Log.d(TAG, "Display: ${maxWidth} ${maxHeight}")
+                            with(localDensity) {
+                                contentWidth.intValue = maxWidth.toPx().toInt()
+                                contentHeight.intValue = maxHeight.toPx().toInt()
+                            }
                             clusterDoc.MainFrame()
                         }
                     }
                 }
             }
         }
+
         LaunchedEffect(mode.value.name, theme.value.themeName) {
             Log.i(
                 TAG,
@@ -349,9 +364,28 @@ class MainActivity : ComponentActivity() {
             )
             harryClient?.designTokenUpdate(theme.value.themeName, mode.value.name)
         }
+
         LaunchedEffect(locale.value!!.toLanguageTag()) {
             Log.i(TAG, "Sending Locale update to harry ${locale.value!!.toLanguageTag()}")
             harryClient?.localeUpdate(locale.value!!.toLanguageTag())
+        }
+
+        LaunchedEffect(harVariant.value.name) {
+            Log.i(TAG, "Sending Variant update to harry ${harVariant.value.name}")
+            harryClient?.variantSwitch(harVariantNodeId, harVariant.value.name)
+        }
+
+        LaunchedEffect(contentWidth.intValue, contentHeight.intValue, screenDpi) {
+            Log.i(
+                TAG,
+                "Sending Configurations update to harry ${contentWidth.intValue} ${contentHeight.intValue} $screenDpi",
+            )
+            harryClient?.changeContainerConfiguration(
+                width = contentWidth.intValue,
+                height = contentHeight.intValue,
+                dpi = screenDpi,
+                displayId = 1,
+            )
         }
     }
 
@@ -567,6 +601,13 @@ class MainActivity : ComponentActivity() {
                     // H for heartbeats
                     disableHearbeatsForTesting = false
                     Log.d(TAG, "Enabling heartbeats")
+                }
+                KeyEvent.KEYCODE_V -> {
+                    if (harVariantMutableState.value == States.HarVariant.Retro) {
+                        harVariantMutableState.value = States.HarVariant.Modern
+                    } else {
+                        harVariantMutableState.value = States.HarVariant.Retro
+                    }
                 }
                 KeyEvent.KEYCODE_MENU -> {
                     keyEvent.source = keyEvent.source or InputDevice.SOURCE_CLASS_POINTER
