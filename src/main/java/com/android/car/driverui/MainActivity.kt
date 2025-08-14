@@ -51,6 +51,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeContentPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -71,8 +74,11 @@ import com.android.car.driverui.appcard.AppCardViewModel
 import com.android.car.driverui.figma.cluster.Cluster
 import com.android.car.driverui.figma.common.States
 import com.android.car.driverui.telephony.ClusterCallDataViewModel
+import com.android.car.driverui.ui.theme.CustomTheme
+import com.android.car.driverui.ui.theme.MainTheme
 import com.android.designcompose.DesignComposeCallbacks
 import com.android.designcompose.DesignDocSettings
+import com.android.designcompose.DesignMaterialThemeProvider
 import com.android.designcompose.DesignSettings
 import com.android.designcompose.DesignVariableCollection
 import com.android.designcompose.DesignVariableModeValues
@@ -114,7 +120,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var appCardPresenter: AppCardPresenter
     private lateinit var appCardServiceManager: AppCardServiceManager
 
-    private val themeMutableState = mutableStateOf<States.Theme>(States.Theme.MainTheme)
+    private val themeMutableState = mutableStateOf<States.Theme>(States.Theme.MaterialTheme)
 
     // For testing only: This is used to switch HAR UI Variants with KeyEvents.
     private val harVariantMutableState = mutableStateOf<States.HarVariant>(States.HarVariant.Retro)
@@ -292,7 +298,6 @@ class MainActivity : ComponentActivity() {
         val contentWidth = remember { mutableIntStateOf(0) }
         val contentHeight = remember { mutableIntStateOf(0) }
         val screenDpi = localConfigs.densityDpi
-        val localDensity = LocalDensity.current
 
         // This updates HAR UI Variants to Retro or Modern.
         val harVariant = remember { harVariantMutableState }
@@ -305,7 +310,7 @@ class MainActivity : ComponentActivity() {
             remember(ConfigurationCompat.getLocales(localConfigs)) {
                 mutableStateOf(ConfigurationCompat.getLocales(localConfigs)[0])
             }
-        // Transition animation easing curve
+
         val animationEasingCurve = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
         // Animation duration in milliseconds
         val animationDuration = 500
@@ -317,7 +322,7 @@ class MainActivity : ComponentActivity() {
             if (localConfigs.isNightModeActive) States.VariableMode.Dark
             else States.VariableMode.Light
 
-        var themeModeMap =
+        val themeModeMap =
             remember(theme.value.themeName, mode.value.name) {
                 hashMapOf(theme.value.themeName to mode.value.name)
             }
@@ -325,7 +330,7 @@ class MainActivity : ComponentActivity() {
         CompositionLocalProvider(
             LocalDesignDocSettings provides
                 DesignDocSettings(
-                    customVariantTransition = { context ->
+                    customVariantTransition = {
                         SmartAnimateTransition(
                             tween(
                                 durationMillis = animationDuration,
@@ -338,20 +343,7 @@ class MainActivity : ComponentActivity() {
         ) {
             DesignVariableCollection(theme.value.themeName) {
                 DesignVariableModeValues(themeModeMap) {
-                    // Key re-render the UI on locale config changes
-                    key(locale.value) {
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize().safeContentPadding()) {
-                            // Cluster UI
-                            val maxWidth = this.maxWidth
-                            val maxHeight = this.maxHeight
-                            Log.d(TAG, "Display: ${maxWidth} ${maxHeight}")
-                            with(localDensity) {
-                                contentWidth.intValue = maxWidth.toPx().toInt()
-                                contentHeight.intValue = maxHeight.toPx().toInt()
-                            }
-                            clusterDoc.MainFrame()
-                        }
-                    }
+                    ThemeResolvedMainFrame(clusterDoc, locale, contentWidth, contentHeight, theme)
                 }
             }
         }
@@ -375,17 +367,105 @@ class MainActivity : ComponentActivity() {
             harryClient?.variantSwitch(harVariantNodeId, harVariant.value.name)
         }
 
-        LaunchedEffect(contentWidth.intValue, contentHeight.intValue, screenDpi) {
+        LaunchedEffect(contentWidth.value, contentHeight.value, screenDpi) {
             Log.i(
                 TAG,
-                "Sending Configurations update to harry ${contentWidth.intValue} ${contentHeight.intValue} $screenDpi",
+                "Sending Configurations update to harry ${contentWidth.value} ${contentHeight.value} $screenDpi",
             )
             harryClient?.changeContainerConfiguration(
-                width = contentWidth.intValue,
-                height = contentHeight.intValue,
+                width = contentWidth.value,
+                height = contentHeight.value,
                 dpi = screenDpi,
                 displayId = 1,
             )
+        }
+    }
+
+    @Composable
+    fun ThemeResolvedMainFrame(
+        clusterDoc: Cluster,
+        locale: MutableState<java.util.Locale?>,
+        contentWidth: MutableState<Int>,
+        contentHeight: MutableState<Int>,
+        theme: MutableState<States.Theme>,
+    ) {
+        val localConfigs = LocalConfiguration.current
+        Log.d(TAG, "MainContent recomposing with theme: $theme")
+
+        key(theme) {
+            when (theme.value) {
+                States.Theme.LocalMaterialTheme -> {
+                    DesignMaterialThemeProvider(useMaterialTheme = true) {
+                        MainTheme(darkTheme = localConfigs.isNightModeActive) {
+                            Log.d(
+                                TAG,
+                                "Rendering LOCAL_MAIN theme." +
+                                    " Primary: ${MaterialTheme.colorScheme.primary}",
+                            )
+                            MainFrameContent(clusterDoc, locale, contentWidth, contentHeight)
+                        }
+                    }
+                }
+                States.Theme.LocalCustomTheme -> {
+                    DesignMaterialThemeProvider(useMaterialTheme = true) {
+                        CustomTheme(darkTheme = localConfigs.isNightModeActive) {
+                            Log.d(
+                                TAG,
+                                "Rendering LOCAL_CUSTOM theme." +
+                                    " Primary: ${MaterialTheme.colorScheme.primary}",
+                            )
+                            MainFrameContent(clusterDoc, locale, contentWidth, contentHeight)
+                        }
+                    }
+                }
+                States.Theme.MaterialYou -> {
+                    DesignMaterialThemeProvider(useMaterialTheme = true) {
+                        val materialYouColorScheme =
+                            if (localConfigs.isNightModeActive) dynamicDarkColorScheme(this)
+                            else dynamicLightColorScheme(this)
+                        MaterialTheme(colorScheme = materialYouColorScheme) {
+                            Log.d(
+                                TAG,
+                                "Rendering MATERIAL_YOU theme." +
+                                    " Primary: ${MaterialTheme.colorScheme.primary}",
+                            )
+                            MainFrameContent(clusterDoc, locale, contentWidth, contentHeight)
+                        }
+                    }
+                }
+                else -> {
+                    // Use themes coming from Figma
+                    DesignMaterialThemeProvider(useMaterialTheme = false) {
+                        Log.d(TAG, "Rendering REMOTE theme")
+                        MainFrameContent(clusterDoc, locale, contentWidth, contentHeight)
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun MainFrameContent(
+        clusterDoc: Cluster,
+        locale: MutableState<java.util.Locale?>,
+        contentWidth: MutableState<Int>,
+        contentHeight: MutableState<Int>,
+    ) {
+        val localDensity = LocalDensity.current
+        // Key re-render the UI on locale config changes
+        key(locale.value) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize().safeContentPadding()) {
+                // Cluster UI
+                val maxWidth = this.maxWidth
+                val maxHeight = this.maxHeight
+                Log.d(TAG, "Display: ${maxWidth} ${maxHeight}")
+                with(localDensity) {
+                    contentWidth.value = maxWidth.toPx().toInt()
+                    contentHeight.value = maxHeight.toPx().toInt()
+                }
+
+                clusterDoc.MainFrame()
+            }
         }
     }
 
@@ -578,15 +658,29 @@ class MainActivity : ComponentActivity() {
 
     private fun onKeyEvent(keyEvent: KeyEvent) {
         Log.d(TAG, "onKeyEvent: $keyEvent")
+        // Test these changes with following adb command.
+        // adb -s shell cmd car_service inject-key -d 1 KEY_CODE
         if (keyEvent.action == KeyEvent.ACTION_DOWN) {
             when (keyEvent.keyCode) {
-                KeyEvent.KEYCODE_C -> {
-                    // Switch theme to Custom theme
+                KeyEvent.KEYCODE_1 -> {
+                    // Switch theme to Remote Material theme
+                    themeMutableState.value = States.Theme.MaterialTheme
+                }
+                KeyEvent.KEYCODE_2 -> {
+                    // Switch theme to Remote Custom theme
                     themeMutableState.value = States.Theme.CustomTheme
                 }
-                KeyEvent.KEYCODE_D -> {
-                    // Switch theme to Default theme(Main theme)
-                    themeMutableState.value = States.Theme.MainTheme
+                KeyEvent.KEYCODE_3 -> {
+                    // Switch theme to Local Material theme
+                    themeMutableState.value = States.Theme.LocalMaterialTheme
+                }
+                KeyEvent.KEYCODE_4 -> {
+                    // Switch theme Local Custom theme
+                    themeMutableState.value = States.Theme.LocalCustomTheme
+                }
+                KeyEvent.KEYCODE_5 -> {
+                    // Switch between Local Material You(IVI theme).
+                    themeMutableState.value = States.Theme.MaterialYou
                 }
                 KeyEvent.KEYCODE_N -> {
                     // Disable hearbeats.  This is used for testing purposes only and should
