@@ -137,22 +137,13 @@ class States {
         ADAS,
         None,
         Weather,
-    }
-
-    enum class ComponentSize {
-        Small,
-        Medium,
-        Large,
-        All,
-        None,
+        MediaNavigation,
     }
 
     enum class HarVariant {
         Retro,
         Modern,
     }
-
-    data class ClusterComponent(val type: ComponentType, val size: ComponentSize)
 
     enum class Theme(val themeName: String) {
         MainTheme("main-theme"),
