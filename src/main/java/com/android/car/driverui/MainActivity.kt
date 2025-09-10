@@ -308,9 +308,9 @@ class MainActivity : ComponentActivity() {
         // Transition animation easing curve
         val animationEasingCurve = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
         // Animation duration in milliseconds
-        val animationDuration = 1000
+        val animationDuration = 500
         // Animation delay in milliseconds
-        val animationDelay = 500
+        val animationDelay = 100
 
         // Using System configuration to observe and use system light and dark mode info.
         mode.value =

@@ -40,6 +40,9 @@
     <string name="label_mi"
         description="[CHAR_LIMIT=5]"
         translatable="true">MI</string>
+    <string name="label_low_tire_pressure"
+        description="[CHAR_LIMIT=30]"
+        translatable="true">Low tire pressure</string>
     <string name="label_please_check_tire_pressure"
         description="[CHAR_LIMIT=40]"
         translatable="true">Please check tire pressure</string>
@@ -130,5 +133,25 @@
     <string name="label_parked"
         description="[CHAR_LIMIT=10]"
         translatable="true">PARKED</string>
-
+    <string name="label_charge"
+            description="[CHAR_LIMIT=10]"
+            translatable="true">CHARGE</string>
+    <string name="label_power"
+            description="[CHAR_LIMIT=10]"
+            translatable="true">POWER</string>
+    <string name="label_speed_limit"
+            description="[CHAR_LIMIT=20]"
+            translatable="true">SPEED\nLIMIT</string>
+    <string name="label_pause"
+            description="[CHAR_LIMIT=10]"
+            translatable="true">pause</string>
+    <string name="label_no_media_playing_1"
+            description="[CHAR_LIMIT=25]"
+            translatable="true">No Media Playing</string>
+    <string name="label_start_playing_media"
+            description="[CHAR_LIMIT=30]"
+            translatable="true">Start playing media</string>
+    <string name="label_dismiss"
+            description="[CHAR_LIMIT=15]"
+            translatable="true">Dismiss</string>
 </resources>

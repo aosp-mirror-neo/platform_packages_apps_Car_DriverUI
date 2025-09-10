@@ -35,100 +35,124 @@
 
 
   <string name="label_mph"
-      description="[CHAR_LIMIT=5]"
-      translatable="true">MPH</string>
+          description="[CHAR_LIMIT=5]"
+          translatable="true">MPH</string>
   <string name="label_mi"
-      description="[CHAR_LIMIT=5]"
-      translatable="true">MI</string>
+          description="[CHAR_LIMIT=5]"
+          translatable="true">MI</string>
+  <string name="label_low_tire_pressure"
+          description="[CHAR_LIMIT=30]"
+          translatable="true">Faible pression des pneus</string>
   <string name="label_please_check_tire_pressure"
-      description="[CHAR_LIMIT=40]"
-      translatable="true">Veuillez vérifier la pression des pneus</string>
+          description="[CHAR_LIMIT=40]"
+          translatable="true">Veuillez vérifier la pression des pneus</string>
   <string name="label_loading"
-      description="[CHAR_LIMIT=20]"
-      translatable="true">Chargement...\u0020</string>
+          description="[CHAR_LIMIT=20]"
+          translatable="true">Chargement...\u0020</string>
   <string name="label_no_media_playing"
-      description="[CHAR_LIMIT=25]"
-      translatable="true">Aucun média en cours de lecture</string>
+          description="[CHAR_LIMIT=25]"
+          translatable="true">Aucun média en cours de lecture</string>
   <string name="label_maps"
-      description="[CHAR_LIMIT=10]"
-      translatable="true">maps</string>
+          description="[CHAR_LIMIT=10]"
+          translatable="true">maps</string>
   <string name="label_battery_kw"
-      description="[CHAR_LIMIT=15]"
-      translatable="true">BATTERIE kW</string>
+          description="[CHAR_LIMIT=15]"
+          translatable="true">BATTERIE kW</string>
   <string name="label_f_motor_kw"
-      description="[CHAR_LIMIT=15]"
-      translatable="true">P\u002dMOTEUR kW</string>
+          description="[CHAR_LIMIT=15]"
+          translatable="true">P\u002dMOTEUR kW</string>
   <string name="label_r_motor_kw"
-      description="[CHAR_LIMIT=15]"
-      translatable="true">R\u002dMOTEUR kW</string>
+          description="[CHAR_LIMIT=15]"
+          translatable="true">R\u002dMOTEUR kW</string>
   <string name="label_avg"
-      description="[CHAR_LIMIT=5]"
-      translatable="true">MOYENN.</string>
+          description="[CHAR_LIMIT=5]"
+          translatable="true">MOYENN.</string>
   <string name="label_wh"
-      description="[CHAR_LIMIT=5]"
-      translatable="true">Wh</string>
+          description="[CHAR_LIMIT=5]"
+          translatable="true">Wh</string>
   <string name="label_mi_hr"
-      description="[CHAR_LIMIT=10]"
-      translatable="true">MI/HR</string>
+          description="[CHAR_LIMIT=10]"
+          translatable="true">MI/HR</string>
   <string name="label_volts"
-      description="[CHAR_LIMIT=10]"
-      translatable="true">VOLTS</string>
+          description="[CHAR_LIMIT=10]"
+          translatable="true">VOLTS</string>
   <string name="label_amps"
-      description="[CHAR_LIMIT=10]"
-      translatable="true">AMPS</string>
+          description="[CHAR_LIMIT=10]"
+          translatable="true">AMPS</string>
   <string name="label_hours_left"
-      description="[CHAR_LIMIT=15]"
-      translatable="true">HEURES RESTANTES</string>
+          description="[CHAR_LIMIT=15]"
+          translatable="true">HEURES RESTANTES</string>
   <string name="label_wh_mi"
-      description="[CHAR_LIMIT=10]"
-      translatable="true">WH/MI</string>
+          description="[CHAR_LIMIT=10]"
+          translatable="true">WH/MI</string>
   <string name="label_hi_margot"
-      description="[CHAR_LIMIT=15]"
-      translatable="true">Bonjour, Margot</string>
+          description="[CHAR_LIMIT=15]"
+          translatable="true">Bonjour, Margot</string>
   <string name="label_20_deliveries_today"
-      description="[CHAR_LIMIT=30]"
-      translatable="true">20 livraisons aujourd\'hui</string>
+          description="[CHAR_LIMIT=30]"
+          translatable="true">20 livraisons aujourd\'hui</string>
   <string name="label_est_3_hours"
-      description="[CHAR_LIMIT=30]"
-      translatable="true">Est 3 heures</string>
+          description="[CHAR_LIMIT=30]"
+          translatable="true">Est 3 heures</string>
   <string name="label_rain_at_4_pm"
-      description="[CHAR_LIMIT=20]"
-      translatable="true">Pluie à 16h</string>
+          description="[CHAR_LIMIT=20]"
+          translatable="true">Pluie à 16h</string>
   <string-array name="label_1_mi_sutter_st"
-      description="[CHAR_LIMIT=25]"
-      translatable="true">
+          description="[CHAR_LIMIT=25]"
+          translatable="true">
     <item>1\u0020</item>
     <item>mi Sutter st</item>
   </string-array>
   <string name="label_mi_1"
-      description="[CHAR_LIMIT=5]"
-      translatable="true">mi</string>
+          description="[CHAR_LIMIT=5]"
+          translatable="true">mi</string>
   <string name="label_1_30_pm_eta"
-      description="[CHAR_LIMIT=20]"
-      translatable="true">13h30 ETA</string>
+          description="[CHAR_LIMIT=20]"
+          translatable="true">13h30 ETA</string>
   <string name="label_15_min"
-      description="[CHAR_LIMIT=10]"
-      translatable="true">15 min</string>
+          description="[CHAR_LIMIT=10]"
+          translatable="true">15 min</string>
   <string name="label_6_mi"
-      description="[CHAR_LIMIT=10]"
-      translatable="true">6 mi</string>
+          description="[CHAR_LIMIT=10]"
+          translatable="true">6 mi</string>
   <string name="label_starbucks"
-      description="[CHAR_LIMIT=15]"
-      translatable="true">Starbucks</string>
+          description="[CHAR_LIMIT=15]"
+          translatable="true">Starbucks</string>
   <string name="label_good_morning"
-      description="[CHAR_LIMIT=20]"
-      translatable="true">Bonjour</string>
+          description="[CHAR_LIMIT=20]"
+          translatable="true">Bonjour</string>
   <string name="label_windshield_wiper_fluid_low"
-      description="[CHAR_LIMIT=40]"
-      translatable="true">Niveau de liquide lave-glace bas</string>
+          description="[CHAR_LIMIT=40]"
+          translatable="true">Niveau de liquide lave-glace bas</string>
   <string name="desc_notification_text"
-      description="[CHAR_LIMIT=NONE]"
-      translatable="true">Haute tension alerte système ! Garez-vous dès que possible !</string>
+          description="[CHAR_LIMIT=NONE]"
+          translatable="true">Haute tension alerte système ! Garez-vous dès que possible !</string>
   <string name="label_autopilot_engaged"
-      description="[CHAR_LIMIT=30]"
-      translatable="true">Pilote automatique engagé</string>
+          description="[CHAR_LIMIT=30]"
+          translatable="true">Pilote automatique engagé</string>
   <string name="label_parked"
-      description="[CHAR_LIMIT=10]"
-      translatable="true">PARKED</string>
+          description="[CHAR_LIMIT=10]"
+          translatable="true">PARKED</string>
+  <string name="label_charge"
+          description="[CHAR_LIMIT=10]"
+          translatable="true">CHARGE</string>
+  <string name="label_power"
+          description="[CHAR_LIMIT=10]"
+          translatable="true">POUVOIR</string>
+  <string name="label_speed_limit"
+          description="[CHAR_LIMIT=20]"
+          translatable="true">Limitation\nVitesse</string>
+  <string name="label_pause"
+          description="[CHAR_LIMIT=10]"
+          translatable="true">pause</string>
+  <string name="label_no_media_playing_1"
+          description="[CHAR_LIMIT=25]"
+          translatable="true">Aucun média en cours de lecture</string>
+  <string name="label_start_playing_media"
+          description="[CHAR_LIMIT=30]"
+          translatable="true">Commencer la lecture multimédia</string>
+  <string name="label_dismiss"
+          description="[CHAR_LIMIT=15]"
+          translatable="true">Rejeter</string>
 
 </resources>
