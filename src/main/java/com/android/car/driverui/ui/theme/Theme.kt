@@ -1,5 +1,5 @@
 /*
- * Copyright 2024 The Android Open Source Project
+ * Copyright 2025 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,39 +16,179 @@
 
 package com.android.car.driverui.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.darkColors
-import androidx.compose.material.lightColors
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-private val DarkColorPalette =
-    darkColors(primary = Purple200, primaryVariant = Purple700, secondary = Teal200)
+private val MainLightColorScheme =
+    lightColorScheme(
+        primary = mainPrimaryLight,
+        onPrimary = mainOnPrimaryLight,
+        primaryContainer = mainPrimaryContainerLight,
+        onPrimaryContainer = mainOnPrimaryContainerLight,
+        secondary = mainSecondaryLight,
+        onSecondary = mainOnSecondaryLight,
+        secondaryContainer = mainSecondaryContainerLight,
+        onSecondaryContainer = mainOnSecondaryContainerLight,
+        tertiary = mainTertiaryLight,
+        onTertiary = mainOnTertiaryLight,
+        tertiaryContainer = mainTertiaryContainerLight,
+        onTertiaryContainer = mainOnTertiaryContainerLight,
+        error = mainErrorLight,
+        errorContainer = mainErrorContainerLight,
+        onError = mainOnErrorLight,
+        onErrorContainer = mainOnErrorContainerLight,
+        background = mainBackgroundLight,
+        onBackground = mainOnBackgroundLight,
+        surface = mainSurfaceLight,
+        onSurface = mainOnSurfaceLight,
+        surfaceVariant = mainSurfaceVariantLight,
+        onSurfaceVariant = mainOnSurfaceVariantLight,
+        outline = mainOutlineLight,
+        inverseOnSurface = mainInverseOnSurfaceLight,
+        inverseSurface = mainInverseSurfaceLight,
+        inversePrimary = mainInversePrimaryLight,
+        surfaceTint = mainSurfaceBrightLight,
+        outlineVariant = mainOutlineVariantLight,
+        scrim = mainScrimLight,
+        surfaceContainer = mainSurfaceContainerLight,
+        surfaceContainerHigh = mainSurfaceContainerHighLight,
+        surfaceContainerLow = mainSurfaceContainerLowLight,
+        surfaceDim = mainSurfaceDimLight,
+        surfaceBright = mainSurfaceBrightLight,
+        surfaceContainerHighest = mainSurfaceContainerHighestLight,
+        surfaceContainerLowest = mainSurfaceContainerLowestLight,
+    )
 
-private val LightColorPalette =
-    lightColors(
-        primary = Purple500,
-        primaryVariant = Purple700,
-        secondary = Teal200,
+private val MainDarkColorScheme =
+    darkColorScheme(
+        primary = mainPrimaryDark,
+        onPrimary = mainOnPrimaryDark,
+        primaryContainer = mainPrimaryContainerDark,
+        onPrimaryContainer = mainOnPrimaryContainerDark,
+        secondary = mainSecondaryDark,
+        onSecondary = mainOnSecondaryDark,
+        secondaryContainer = mainSecondaryContainerDark,
+        onSecondaryContainer = mainOnSecondaryContainerDark,
+        tertiary = mainTertiaryDark,
+        onTertiary = mainOnTertiaryDark,
+        tertiaryContainer = mainTertiaryContainerDark,
+        onTertiaryContainer = mainOnTertiaryContainerDark,
+        error = mainErrorDark,
+        errorContainer = mainErrorContainerDark,
+        onError = mainOnErrorDark,
+        onErrorContainer = mainOnErrorContainerDark,
+        background = mainBackgroundDark,
+        onBackground = mainOnBackgroundDark,
+        surface = mainSurfaceDark,
+        onSurface = mainOnSurfaceDark,
+        surfaceVariant = mainSurfaceVariantDark,
+        onSurfaceVariant = mainOnSurfaceVariantDark,
+        outline = mainOutlineDark,
+        inverseOnSurface = mainInverseOnSurfaceDark,
+        inverseSurface = mainInverseSurfaceDark,
+        inversePrimary = mainInversePrimaryDark,
+        surfaceTint = mainSurfaceBrightDark,
+        outlineVariant = mainOutlineVariantDark,
+        scrim = mainScrimDark,
+        surfaceContainer = mainSurfaceContainerDark,
+        surfaceContainerHigh = mainSurfaceContainerHighDark,
+        surfaceContainerLow = mainSurfaceContainerLowDark,
+        surfaceDim = mainSurfaceDimDark,
+        surfaceBright = mainSurfaceBrightDark,
+        surfaceContainerHighest = mainSurfaceContainerHighestDark,
+        surfaceContainerLowest = mainSurfaceContainerLowestDark,
+    )
 
-        /* Other default colors to override
-        background = Color.White,
-        surface = Color.White,
-        onPrimary = Color.White,
-        onSecondary = Color.Black,
-        onBackground = Color.Black,
-        onSurface = Color.Black,
-        */
+private val CustomLightColorScheme =
+    lightColorScheme(
+        primary = customPrimaryLight,
+        onPrimary = customOnPrimaryLight,
+        primaryContainer = customPrimaryContainerLight,
+        onPrimaryContainer = customOnPrimaryContainerLight,
+        secondary = customSecondaryLight,
+        onSecondary = customOnSecondaryLight,
+        secondaryContainer = customSecondaryContainerLight,
+        onSecondaryContainer = customOnSecondaryContainerLight,
+        tertiary = customTertiaryLight,
+        onTertiary = customOnTertiaryLight,
+        tertiaryContainer = customTertiaryContainerLight,
+        onTertiaryContainer = customOnTertiaryContainerLight,
+        error = customErrorLight,
+        errorContainer = customErrorContainerLight,
+        onError = customOnErrorLight,
+        onErrorContainer = customOnErrorContainerLight,
+        background = customBackgroundLight,
+        onBackground = customOnBackgroundLight,
+        surface = customSurfaceLight,
+        onSurface = customOnSurfaceLight,
+        surfaceVariant = customSurfaceVariantLight,
+        onSurfaceVariant = customOnSurfaceVariantLight,
+        outline = customOutlineLight,
+        inverseOnSurface = customInverseOnSurfaceLight,
+        inverseSurface = customInverseSurfaceLight,
+        inversePrimary = customInversePrimaryLight,
+        surfaceTint = customSurfaceBrightLight,
+        outlineVariant = customOutlineVariantLight,
+        scrim = customScrimLight,
+        surfaceContainer = customSurfaceContainerLight,
+        surfaceContainerHigh = customSurfaceContainerHighLight,
+        surfaceContainerLow = customSurfaceContainerLowLight,
+        surfaceDim = customSurfaceDimLight,
+        surfaceBright = customSurfaceBrightLight,
+        surfaceContainerHighest = customSurfaceContainerHighestLight,
+        surfaceContainerLowest = customSurfaceContainerLowestLight,
+    )
+
+private val CustomDarkColorScheme =
+    darkColorScheme(
+        primary = customPrimaryDark,
+        onPrimary = customOnPrimaryDark,
+        primaryContainer = customPrimaryContainerDark,
+        onPrimaryContainer = customOnPrimaryContainerDark,
+        secondary = customSecondaryDark,
+        onSecondary = customOnSecondaryDark,
+        secondaryContainer = customSecondaryContainerDark,
+        onSecondaryContainer = customOnSecondaryContainerDark,
+        tertiary = customTertiaryDark,
+        onTertiary = customOnTertiaryDark,
+        tertiaryContainer = customTertiaryContainerDark,
+        onTertiaryContainer = customOnTertiaryContainerDark,
+        error = customErrorDark,
+        errorContainer = customErrorContainerDark,
+        onError = customOnErrorDark,
+        onErrorContainer = customOnErrorContainerDark,
+        background = customBackgroundDark,
+        onBackground = customOnBackgroundDark,
+        surface = customSurfaceDark,
+        onSurface = customOnSurfaceDark,
+        surfaceVariant = customSurfaceVariantDark,
+        onSurfaceVariant = customOnSurfaceVariantDark,
+        outline = customOutlineDark,
+        inverseOnSurface = customInverseOnSurfaceDark,
+        inverseSurface = customInverseSurfaceDark,
+        inversePrimary = customInversePrimaryDark,
+        surfaceTint = customSurfaceBrightDark,
+        outlineVariant = customOutlineVariantDark,
+        scrim = customScrimDark,
+        surfaceContainer = customSurfaceContainerDark,
+        surfaceContainerHigh = customSurfaceContainerHighDark,
+        surfaceContainerLow = customSurfaceContainerLowDark,
+        surfaceDim = customSurfaceDimDark,
+        surfaceBright = customSurfaceBrightDark,
+        surfaceContainerHighest = customSurfaceContainerHighestDark,
+        surfaceContainerLowest = customSurfaceContainerLowestDark,
     )
 
 @Composable
-fun ClusterTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable() () -> Unit) {
-    val colors =
-        if (darkTheme) {
-            DarkColorPalette
-        } else {
-            LightColorPalette
-        }
+fun MainTheme(darkTheme: Boolean = false, content: @Composable() () -> Unit) {
+    val colorScheme = if (darkTheme) MainDarkColorScheme else MainLightColorScheme
+    MaterialTheme(colorScheme = colorScheme, content = content)
+}
 
-    MaterialTheme(colors = colors, typography = Typography, shapes = Shapes, content = content)
+@Composable
+fun CustomTheme(darkTheme: Boolean = false, content: @Composable() () -> Unit) {
+    val colorScheme = if (darkTheme) CustomDarkColorScheme else CustomLightColorScheme
+    MaterialTheme(colorScheme = colorScheme, content = content)
 }

@@ -146,7 +146,15 @@ class States {
     }
 
     enum class Theme(val themeName: String) {
-        MainTheme("main-theme"),
+        // Remote Default theme from Figma
+        MaterialTheme("material-theme"),
+        // Remote Custom theme from Figma
         CustomTheme("custom-theme"),
+        // Local Material theme defined in Themes.kt
+        LocalMaterialTheme("local-material-theme"),
+        // Local Custom theme defined in Themes.kt
+        LocalCustomTheme("local-custom-theme"),
+        // IVI System theme using Material You.
+        MaterialYou("material-you"),
     }
 }
