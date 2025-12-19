@@ -25,6 +25,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
     alias(libs.plugins.designcompose)
+    id("jacoco")
 }
 
 aaosAppsBuildCfg { jdkToolchain.set(17) }
@@ -59,12 +60,26 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments +=
+            mapOf("clearPackageData" to "true", "coverage" to "true")
         vectorDrawables.useSupportLibrary = true
     }
 
     signingConfigs {
         create("platformAosp") {
-            storeFile = file(gradle.extra["platformAospCertPath"].toString())
+            val googleCert = gradle.extra["platformAospCertPath"].toString()
+            storeFile =
+                if (file(googleCert).exists()) file(googleCert)
+                else file(gradle.extra["platformAospCertPath"].toString())
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+        create("platformGoogle") {
+            val googleCert = gradle.extra["platformGoogleCertPath"].toString()
+            storeFile =
+                if (file(googleCert).exists()) file(googleCert)
+                else file(gradle.extra["platformGoogleCertPath"].toString())
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
@@ -85,18 +100,29 @@ android {
                 signingConfig = signingConfigs.getByName("platformAosp")
             }
         }
+        if (file(gradle.extra["platformGoogleCertPath"].toString()).exists()) {
+            create("platformGoogle") {
+                dimension = "device"
+                signingConfig = signingConfigs.getByName("platformGoogle")
+            }
+        }
     }
     // Update signingConfigs.getName("platformAosp") below or change flavor to platformRelease
     // to test DriverUI on Cuttlefish
-    buildTypes { getByName("debug") { signingConfig = signingConfigs.getByName("debug") } }
-
-    dexOptions { javaMaxHeapSize = "6g" }
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("platformAosp")
+            enableAndroidTestCoverage = true
+            isTestCoverageEnabled = true
+        }
+    }
 
     buildFeatures {
         compose = true
         viewBinding = true
         aidl = true
     }
+    testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
 dependencies {
@@ -158,13 +184,107 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.intents) {
         exclude(group = "org.checkerframework", module = "checker")
     }
-    androidTestImplementation(project(":car-testing-common"))
+    androidTestImplementation(project(":car-testing-common")) {
+        exclude(
+            group = "org.mockito"
+        ) // Also exclude mockito-core from testing-common if it has old one
+    }
     androidTestImplementation(libs.hamcrest)
     androidTestImplementation(libs.androidx.junit)
+    // androidTestImplementation(libs.mockito.core) // Removed
+    androidTestImplementation(
+        "org.mockito.kotlin:mockito-kotlin:4.1.0"
+    ) // Downgraded for dexmaker compatibility
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.google.truth)
-    androidTestImplementation(libs.dexmaker.mockito.inline.extended)
+    androidTestImplementation(
+        libs.dexmaker.mockito.inline.extended
+    ) // Restored for final class mocking
+    // androidTestImplementation(libs.mockito.android) // Removed
     androidTestImplementation(libs.androidx.arch.core.testing)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation("org.jetbrains.kotlin:kotlin-reflect:2.1.10")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.mockito.core)
+    testImplementation(
+        "org.mockito.kotlin:mockito-kotlin:5.4.0"
+    ) // Use explicit version compatible with JVM
+    testImplementation(libs.google.truth)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.runner)
+    testImplementation(libs.androidx.test.rules)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation(files(project.extra["lib_car_system_stubs"].toString()))
+    testImplementation(files(project.extra["lib_system_stubs"].toString()))
+    testImplementation(libs.mockito.inline)
+    testImplementation(files("displaycompat-service-stubs.jar")) // Needed for Cluster spying
+}
+
+android {
+    packaging {
+        resources {
+            excludes += "META-INF/LICENSE.md"
+            excludes += "META-INF/LICENSE-notice.md"
+            pickFirsts += "META-INF/services/org.mockito.plugins.MockMaker"
+            pickFirsts += "META-INF/*.kotlin_module"
+        }
+    }
+}
+
+tasks.register<JacocoReport>("manualCoverageReport") {
+    group = "Reporting"
+    description = "Generates Jacoco coverage report from manual coverage.ec"
+
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+
+    val debugTree =
+        fileTree("${layout.buildDirectory.get()}/tmp/kotlin-classes/platformGoogleDebug")
+    val mainSrc = "${project.projectDir}/src/main/java"
+
+    sourceDirectories.setFrom(files(mainSrc))
+    classDirectories.setFrom(
+        fileTree(layout.buildDirectory) {
+            include("**/tmp/kotlin-classes/platformGoogleDebug/**")
+            include("**/intermediates/javac/platformGoogleDebug/**")
+            exclude(
+                "**/R.class",
+                "**/R$*.class",
+                "**/BuildConfig.*",
+                "**/Manifest*.*",
+                "**/*Test*.*",
+            )
+        }
+    )
+    executionData.setFrom(
+        files(
+            "${layout.buildDirectory.get()}/coverage.ec",
+            fileTree(buildDir)
+                .include(
+                    "outputs/unit_test_code_coverage/platformGoogleDebugUnitTest/testPlatformGoogleDebugUnitTest.exec"
+                ),
+            fileTree(buildDir).include("jacoco/testPlatformGoogleDebugUnitTest.exec"),
+            fileTree(buildDir)
+                .include("outputs/code_coverage/debugAndroidTest/connected/*coverage.ec"),
+        )
+    )
+}
+
+dependencies { androidTestImplementation(files("src/main/libs/libsdvgatewayclient-java-sdk.jar")) }
+
+android { defaultConfig { multiDexEnabled = true } }
+
+dependencies { androidTestImplementation("androidx.multidex:multidex:2.0.1") }
+
+afterEvaluate {
+    println("Final testInstrumentationRunner: " + android.defaultConfig.testInstrumentationRunner)
 }

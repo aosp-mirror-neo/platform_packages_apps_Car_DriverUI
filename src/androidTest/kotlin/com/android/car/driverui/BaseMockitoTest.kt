@@ -22,7 +22,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.junit.MockitoJUnitRunner
 
 @RunWith(MockitoJUnitRunner::class)
-open class BaseMockitoTest {
+abstract class BaseMockitoTest {
 
     @Before
     fun initMocks() {

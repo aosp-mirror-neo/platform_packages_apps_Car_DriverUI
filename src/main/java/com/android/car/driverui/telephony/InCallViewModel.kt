@@ -27,7 +27,8 @@ import com.android.car.telephony.calling.CallComparator
 import com.android.car.telephony.calling.InCallModel
 import com.google.protobuf.duration
 
-class ClusterCallDataViewModel(application: Application) : AndroidViewModel(application) {
+class ClusterCallDataViewModel @JvmOverloads constructor(application: Application) :
+    AndroidViewModel(application) {
 
     private var inCallModel: InCallModel
     private val _callData = MutableLiveData<CallData?>(null)
@@ -39,8 +40,13 @@ class ClusterCallDataViewModel(application: Application) : AndroidViewModel(appl
     private val _callDuration = MutableLiveData<Long>()
 
     init {
-
-        inCallModel = InCallModel(InCallServiceManagerProvider.get(), CallComparator())
+        val factory = inCallModelFactory
+        this.inCallModel =
+            if (factory != null) {
+                factory() ?: InCallModel(InCallServiceManagerProvider.get(), CallComparator())
+            } else {
+                InCallModel(InCallServiceManagerProvider.get(), CallComparator())
+            }
 
         // Observes an active ongoing call
         inCallModel.primaryCallLiveData.observeForever { call ->
@@ -128,6 +134,15 @@ class ClusterCallDataViewModel(application: Application) : AndroidViewModel(appl
                     }
                 }
             localCallDurationCounter?.start()
+        }
+    }
+
+    companion object {
+        private var inCallModelFactory: (() -> InCallModel?)? = null
+
+        @androidx.annotation.VisibleForTesting
+        fun setInCallModelFactory(factory: (() -> InCallModel?)?) {
+            inCallModelFactory = factory
         }
     }
 }
