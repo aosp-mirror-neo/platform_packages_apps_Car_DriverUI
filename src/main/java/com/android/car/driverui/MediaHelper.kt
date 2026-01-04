@@ -34,7 +34,11 @@ import com.android.car.media.common.source.MediaSource
 import java.util.function.Consumer
 
 /** Wraps a PlaybackViewModel and provides LiveData for media playback related information. */
-class MediaHelper(lifecycleOwner: LifecycleOwner, application: Application) {
+class MediaHelper(
+    lifecycleOwner: LifecycleOwner,
+    application: Application,
+    viewModel: PlaybackViewModel? = null,
+) {
     private val mediaData = newMediaData()
     private val playbackViewModel: PlaybackViewModel
     private val mediaArtworkBinder: MediaArtworkBinder
@@ -99,7 +103,8 @@ class MediaHelper(lifecycleOwner: LifecycleOwner, application: Application) {
     }
 
     init {
-        playbackViewModel = PlaybackViewModel.get(application, MEDIA_SOURCE_MODE_PLAYBACK)
+        playbackViewModel =
+            viewModel ?: PlaybackViewModel.get(application, MEDIA_SOURCE_MODE_PLAYBACK)
 
         mediaArtworkBinder =
             MediaArtworkBinder(ALBUM_ART_BITMAP_WIDTH, ALBUM_ART_BITMAP_HEIGHT) { b: Bitmap? ->
