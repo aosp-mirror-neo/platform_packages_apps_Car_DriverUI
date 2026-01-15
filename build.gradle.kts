@@ -160,8 +160,11 @@ dependencies {
     implementation(project(":car-app-card-host-lib"))
     implementation(project(":car-app-card-lib"))
 
-    // Stub of the SDV-Gateway client library. The actual implementation is installed in the
-    // location /apex/com.sdv.google.gateway.client/javalib/libsdvgatewayclient-java-sdk.jar
+    // SDV-Gateway client library. Includes gRPC functionality on top of the SDK stub.
+    implementation(files("src/main/libs/libsdvgatewayclient-java.jar"))
+    // Stub of the SDV-Gateway client library without gRPC dependencies.
+    // The actual implementation is installed in the location
+    // /apex/com.sdv.google.gateway.client/javalib/libsdvgatewayclient-java-sdk.jar
     compileOnly(files("src/main/libs/libsdvgatewayclient-java-sdk.jar"))
 
     compileOnly(files(project.extra["lib_car_system_stubs"].toString()))
