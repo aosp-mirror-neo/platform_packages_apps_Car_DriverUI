@@ -1,6 +1,1 @@
-# Default code reviewers picked from top 3 or more developers.
-# Please update this list if you find better candidates.
-upatil@google.com
-gurusingh@google.com
-froeht@google.com
-dipenp@google.com
+include platform/packages/services/display_safety:main:/OWNERS

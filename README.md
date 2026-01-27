@@ -91,3 +91,33 @@ Example:
 adb shell am startservice -n "com.android.car.driverui/com.android.designcompose.ApiKeyService" -a setApiKey -e ApiKey $FIGMA_ACCESS_TOKEN --user 0
 
 ```
+
+## Testing and Coverage
+
+DriverUI includes a script to run instrumented tests and generate code coverage reports.
+
+### Running Tests with Coverage
+
+To run tests and generate a coverage report, use the provided script from the `packages/apps/Car/DriverUI` directory:
+
+```shell
+./run_coverage.sh
+```
+
+This script performs the following steps:
+1.  **Build**: Compiles the app and test APKs (`assemblePlatformGoogleDebug` and `assemblePlatformGoogleDebugAndroidTest`).
+2.  **Install**: Installs both APKs to the connected device (user 10).
+3.  **Run Tests**: Executes instrumented tests with coverage enabled.
+4.  **Extract Coverage**: Pulls the `coverage.ec` file from the device.
+5.  **Generate Report**: Creates a Jacoco HTML report.
+
+The report will be available at:
+`out/aaos-apps-gradle-build/driver-ui/reports/jacoco/manualCoverageReport/html/index.html`
+
+### Manual Test Execution
+
+You can also run tests using Gradle directly from the `aaos-apps-gradle-project` directory:
+
+```shell
+./gradlew :driver-ui:connectedPlatformAospDebugAndroidTest
+```

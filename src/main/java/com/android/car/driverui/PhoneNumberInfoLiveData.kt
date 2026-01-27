@@ -31,14 +31,18 @@ internal class PhoneNumberInfoLiveData(context: Context, numberLiveData: LiveDat
     MediatorLiveData<PhoneNumberInfo>() {
     private var mCurrentFuture: CompletableFuture<Void>? = null
 
+    @androidx.annotation.VisibleForTesting
+    var dataFetcher: (Context, String) -> CompletableFuture<PhoneNumberInfo> = { ctx, number ->
+        TelecomUtils.getPhoneNumberInfo(ctx, number)
+    }
+
     init {
         addSource(numberLiveData) { number: String ->
             if (mCurrentFuture != null) {
                 mCurrentFuture!!.cancel(true)
             }
             mCurrentFuture =
-                TelecomUtils.getPhoneNumberInfo(context, number).thenAccept { value: PhoneNumberInfo
-                    ->
+                dataFetcher(context, number).thenAccept { value: PhoneNumberInfo ->
                     postValue(value)
                 }
         }

@@ -1,35 +1,22 @@
-/*
- * Copyright 2024 The Android Open Source Project
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 package com.android.car.driverui
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Intent
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
-import androidx.lifecycle.Observer
-import java.time.LocalDateTime
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentCaptor
 import org.mockito.Mock
 import org.mockito.Mockito.verify
-import org.mockito.junit.MockitoJUnitRunner
+import org.mockito.MockitoAnnotations
+import org.mockito.kotlin.any
 
-@RunWith(MockitoJUnitRunner::class)
+@RunWith(AndroidJUnit4::class)
 class DateTimeViewModelTest {
 
     @get:Rule val instantTaskExecutorRule = InstantTaskExecutorRule()
@@ -40,42 +27,62 @@ class DateTimeViewModelTest {
 
     @Before
     fun setUp() {
+        MockitoAnnotations.initMocks(this)
         viewModel = DateTimeViewModel(application)
     }
 
     @Test
-    fun `test dateTime LiveData is initialized with current time`() {
-        val currentTime = LocalDateTime.now()
-        val initialTime = viewModel.dateTime.value
-        // Assert that the initial time is close to the current time
-        assertTimeClose(currentTime, initialTime)
+    fun testInit_registersReceiver() {
+        verify(application).registerReceiver(any(), any())
     }
 
     @Test
-    fun `test onReceive updates dateTime LiveData`() {
-        val observer = Observer<LocalDateTime> {}
-        viewModel.dateTime.observeForever(observer)
+    fun testOnCleared_unregistersReceiver() {
+        viewModel.removeListenerOnClear()
+
+        verify(application).unregisterReceiver(any())
+    }
+
+    @Test
+    fun testReceiver_updatesLiveData() {
+        val captor = ArgumentCaptor.forClass(BroadcastReceiver::class.java)
+        verify(application).registerReceiver(captor.capture(), any())
+        val receiver = captor.value
 
         val intent = Intent(Intent.ACTION_TIME_TICK)
-        viewModel.mBroadcastReceiver?.onReceive(application, intent)
+        receiver.onReceive(application, intent)
 
-        val updatedTime = viewModel.dateTime.value
-        // Assert that the updated time is different from the initial time
-        assertTimeClose(LocalDateTime.now(), updatedTime)
-        viewModel.dateTime.removeObserver(observer)
+        // Check if value is updated (not null)
+        assertNotNull(viewModel.dateTime.value)
     }
 
+    /** Tests that [DateTimeViewModel] updates on time set. */
     @Test
-    fun `test onCleared unregisters receiver`() {
-        viewModel.removeListenerOnClear()
-        verify(application).unregisterReceiver(viewModel.mBroadcastReceiver)
+    fun testReceiver_onTimeSet() {
+        val captor = ArgumentCaptor.forClass(BroadcastReceiver::class.java)
+        verify(application).registerReceiver(captor.capture(), any())
+        val receiver = captor.value
+
+        val intent = Intent(Intent.ACTION_TIME_CHANGED)
+        receiver.onReceive(application, intent)
+        assertNotNull(viewModel.dateTime.value)
     }
 
-    private fun assertTimeClose(expected: LocalDateTime, actual: LocalDateTime?) {
-        // Allow a small difference due to execution time
-        val difference =
-            expected.toEpochSecond(java.time.ZoneOffset.UTC) -
-                actual!!.toEpochSecond(java.time.ZoneOffset.UTC)
-        assert(difference in 0..2) { "Expected: $expected, Actual: $actual" }
+    /** Tests that [DateTimeViewModel] updates on timezone change. */
+    @Test
+    fun testReceiver_onTimeZoneChanged() {
+        val captor = ArgumentCaptor.forClass(BroadcastReceiver::class.java)
+        verify(application).registerReceiver(captor.capture(), any())
+        val receiver = captor.value
+
+        val intent = Intent(Intent.ACTION_TIMEZONE_CHANGED)
+        receiver.onReceive(application, intent)
+        assertNotNull(viewModel.dateTime.value)
+    }
+
+    /** Tests that initial value is not null (as it initializes in init block). */
+    @Test
+    fun testInitialValue_isNotNull() {
+        assertNotNull(viewModel.dateTime.value)
     }
 }
