@@ -31,6 +31,14 @@ class AppCardPresenter(
     service: AppCardServiceManager,
     context: Context,
     private val designDocId: DesignDocId,
+    appCardHostFactory: (Context) -> AppCardHost = {
+        AppCardHost(
+            it,
+            it.resources.getInteger(R.integer.app_card_update_rate_ms),
+            it.resources.getInteger(R.integer.app_card_fast_update_rate_ms),
+            ContextCompat.getMainExecutor(it),
+        )
+    },
 ) {
     private val stateFactory: AppCardContainerStateFactory
     private val appCardHost: AppCardHost
@@ -38,13 +46,7 @@ class AppCardPresenter(
     init {
         stateFactory = AppCardContainerStateFactory(context)
         viewModel.setStateFactory(stateFactory)
-        appCardHost =
-            AppCardHost(
-                context,
-                context.resources.getInteger(R.integer.app_card_update_rate_ms),
-                context.resources.getInteger(R.integer.app_card_fast_update_rate_ms),
-                ContextCompat.getMainExecutor(context),
-            )
+        appCardHost = appCardHostFactory(context)
         viewModel.setService(service)
         viewModel.setAppCardHost(appCardHost)
         service.registerAppCardOrderListener(viewModel)

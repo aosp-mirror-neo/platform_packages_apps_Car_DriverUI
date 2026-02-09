@@ -24,6 +24,7 @@ import android.car.VehiclePropertyIds
 import android.car.hardware.CarPropertyValue
 import android.car.hardware.property.CarPropertyManager
 import android.car.hardware.property.CarPropertyManager.CarPropertyEventCallback
+import android.content.Context
 import android.util.Log
 import android.util.TypedValue
 import androidx.compose.runtime.Composable
@@ -36,8 +37,9 @@ import androidx.lifecycle.MutableLiveData
 import com.android.car.driverui.Sensors.Gear
 
 /** [AndroidViewModel] for DriverUI/Cluster information. */
-class ClusterViewModel(application: Application) : AndroidViewModel(application) {
-    var mCar: Car?
+class ClusterViewModel @JvmOverloads constructor(application: Application) :
+    AndroidViewModel(application) {
+    var mCar: CarWrapper?
     val mNavigationFocus: MutableLiveData<Boolean> = MutableLiveData(false)
     var mCarAppFocusManager: CarAppFocusManager?
     var mCarPropertyManager: CarPropertyManager?
@@ -70,10 +72,10 @@ class ClusterViewModel(application: Application) : AndroidViewModel(application)
                         sensors.getSensorsForPropertyId(sensor.propertyId)),
                     ex,
                 )
-            } catch (ex: IllegalArgumentException) {
+            } catch (ex: Exception) {
                 Log.e(
                     TAG,
-                    ("registerCarPropertiesListener: Unknown car property: " +
+                    ("registerCarPropertiesListener: Unknown car property or error: " +
                         sensor.propertyId +
                         " sensors: " +
                         sensors.getSensorsForPropertyId(sensor.propertyId)),
@@ -116,7 +118,26 @@ class ClusterViewModel(application: Application) : AndroidViewModel(application)
         }
 
     init {
-        mCar = Car.createCar(application)
+        val factory = carWrapperFactory
+        mCar =
+            if (factory != null) {
+                factory(application)
+            } else {
+                val car = Car.createCar(application)
+                if (car != null) {
+                    object : CarWrapper {
+                        override fun getCarManager(serviceName: String): Any? {
+                            return car.getCarManager(serviceName)
+                        }
+
+                        override fun disconnect() {
+                            car.disconnect()
+                        }
+                    }
+                } else {
+                    null
+                }
+            }
         if (mCar == null) {
             Log.e(TAG, "Unable to create a Car")
             throw RuntimeException("Error creating a Car")
@@ -261,5 +282,11 @@ class ClusterViewModel(application: Application) : AndroidViewModel(application)
 
     companion object {
         private const val TAG: String = "ClusterViewModel"
+        private var carWrapperFactory: ((Context) -> CarWrapper?)? = null
+
+        @androidx.annotation.VisibleForTesting
+        fun setCarWrapperFactory(factory: ((Context) -> CarWrapper?)?) {
+            carWrapperFactory = factory
+        }
     }
 }

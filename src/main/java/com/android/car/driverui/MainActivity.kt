@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.lifecycleScope
 import com.android.car.driverui.appcard.AppCardPresenter
 import com.android.car.driverui.appcard.AppCardServiceManager
@@ -158,136 +159,173 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Log.d("testx", "started")
+        // Verify LiveSync classes are available
+        try {
+            val liveSyncClass = Class.forName("com.android.designcompose.LiveSyncClient")
+            val hotReloadClass = Class.forName("com.android.designcompose.HotReloadManager")
+            Log.d("VersionCheck", "✅ Using designcompose with LiveSync support!")
+            Log.d("VersionCheck", "LiveSyncClient: ${liveSyncClass.name}")
+            Log.d("VersionCheck", "HotReloadManager: ${hotReloadClass.name}")
+        } catch (e: ClassNotFoundException) {
+            Log.e("VersionCheck", "❌ Old version - LiveSync not available: ${e.message}")
+        }
 
         // Show the activity even when the lockscreen is displayed.
         setShowWhenLocked(true)
 
         encodeDataInPixels = resources.getBoolean(R.bool.encode_data_in_pixels)
 
-        Car.createCar(applicationContext, /* handler= */ null, Car.CAR_WAIT_TIMEOUT_WAIT_FOREVER) {
-            car: Car,
-            ready: Boolean ->
+        carConnector.createCar(
+            applicationContext,
+            /* handler= */ null,
+            Car.CAR_WAIT_TIMEOUT_WAIT_FOREVER,
+        ) { car: Car, ready: Boolean ->
             if (!ready) return@createCar
-            clusterHomeManager = car.getCarManager(ClusterHomeManager::class.java)
-            userManager = car.getCarManager(CarUserManager::class.java)
-            carInputManager = car.getCarManager(CarInputManager::class.java)
-            appFocusManager = car.getCarManager(CarAppFocusManager::class.java)
-            inputManager = applicationContext.getSystemService(InputManager::class.java)
-            val designDocId = DesignDocId(application.getString(R.string.figma_doc))
-            appCardViewModel = ViewModelProvider(this)[AppCardViewModel::class.java]
-            appCardServiceManager = AppCardServiceManager(application).also { it.bind() }
-            appCardServiceManager.sendAppCardContext(appCardViewModel.appCardContext)
-            appCardPresenter =
-                AppCardPresenter(appCardViewModel, appCardServiceManager, application, designDocId)
+            try {
+                clusterHomeManager = car.getCarManager(ClusterHomeManager::class.java)
+                userManager = car.getCarManager(CarUserManager::class.java)
+                carInputManager = car.getCarManager(CarInputManager::class.java)
+                appFocusManager = car.getCarManager(CarAppFocusManager::class.java)
+                inputManager = applicationContext.getSystemService(InputManager::class.java)
+                val designDocId = DesignDocId(application.getString(R.string.figma_doc))
+                appCardViewModel = ViewModelProvider(this)[AppCardViewModel::class.java]
+                appCardServiceManager =
+                    appCardServiceManagerFactoryForTesting?.invoke(application)
+                        ?: AppCardServiceManager(application).also { it.bind() }
+                appCardServiceManager.sendAppCardContext(appCardViewModel.appCardContext)
+                appCardPresenter =
+                    appCardPresenterFactoryForTesting?.invoke(
+                        appCardViewModel,
+                        appCardServiceManager,
+                        application,
+                        designDocId,
+                    )
+                        ?: AppCardPresenter(
+                            appCardViewModel,
+                            appCardServiceManager,
+                            application,
+                            designDocId,
+                        )
 
-            // Setup user specific services etc.
-            val currentUser = ActivityManager.getCurrentUser()
+                // Setup user specific services etc.
+                val currentUser = ActivityManager.getCurrentUser()
 
-            setupUser(currentUser)
+                if (!disableUserProxyForTesting) {
+                    setupUser(currentUser)
+                }
 
-            clusterHomeManager.registerClusterNavigationStateListener(
-                mainExecutor,
-                mClusterNavigationStateListener,
-            )
-
-            userReceiver.register(this)
-
-            Log.i(TAG, "UserHandle.CURRENT = ${UserHandle.CURRENT}")
-            Log.i(TAG, "UserHandle.getCurrentUser = ${UserHandle.of(currentUser)}")
-            val filter =
-                UserLifecycleEventFilter.Builder()
-                    .addUser(UserHandle.of(currentUser))
-                    .addEventType(USER_LIFECYCLE_EVENT_TYPE_STARTING)
-                    .addEventType(USER_LIFECYCLE_EVENT_TYPE_UNLOCKED)
-                    .build()
-            userManager.addListener(mainExecutor, filter, mUserLifecycleListener)
-
-            val r =
-                carInputManager.requestInputEventCapture(
-                    DISPLAY_TYPE_INSTRUMENT_CLUSTER,
-                    intArrayOf(CarInputManager.INPUT_TYPE_ALL_INPUTS),
-                    CarInputManager.CAPTURE_REQ_FLAGS_TAKE_ALL_EVENTS_FOR_DISPLAY,
-                    mInputCaptureCallback,
+                clusterHomeManager.registerClusterNavigationStateListener(
+                    mainExecutor,
+                    mClusterNavigationStateListener,
                 )
-            if (r != CarInputManager.INPUT_CAPTURE_RESPONSE_SUCCEEDED) {
-                Log.e(TAG, "Failed to capture InputEvent on Cluster: r=$r")
-            }
 
-            inputMethodManager = getSystemService(InputMethodManager::class.java)
-            clusterViewModel = ViewModelProvider(this)[ClusterViewModel::class.java]
-            dateTimeViewModel = ViewModelProvider(this)[DateTimeViewModel::class.java]
-            clusterCallDataViewModel = ViewModelProvider(this)[ClusterCallDataViewModel::class.java]
+                userReceiver.register(this)
 
-            val designComposeCallbacks =
-                DesignComposeCallbacks(
-                    docReadyCallback = { docId ->
-                        Log.i(TAG, "MainClusterActivity Ready!")
-                        heartbeatLiveData?.observe(this) {
-                            lifecycleScope.launch(Dispatchers.IO) {
-                                sendHeartbeat()
-                                if (encodeDataInPixels) {
-                                    setPixelEncodedData()
+                Log.i(TAG, "UserHandle.CURRENT = ${UserHandle.CURRENT}")
+                Log.i(TAG, "UserHandle.getCurrentUser = ${UserHandle.of(currentUser)}")
+                val filter =
+                    UserLifecycleEventFilter.Builder()
+                        .addUser(UserHandle.of(currentUser))
+                        .addEventType(USER_LIFECYCLE_EVENT_TYPE_STARTING)
+                        .addEventType(USER_LIFECYCLE_EVENT_TYPE_UNLOCKED)
+                        .build()
+                userManager.addListener(mainExecutor, filter, mUserLifecycleListener)
+
+                val r =
+                    carInputManager.requestInputEventCapture(
+                        DISPLAY_TYPE_INSTRUMENT_CLUSTER,
+                        intArrayOf(CarInputManager.INPUT_TYPE_ALL_INPUTS),
+                        CarInputManager.CAPTURE_REQ_FLAGS_TAKE_ALL_EVENTS_FOR_DISPLAY,
+                        mInputCaptureCallback,
+                    )
+                if (r != CarInputManager.INPUT_CAPTURE_RESPONSE_SUCCEEDED) {
+                    Log.e(TAG, "Failed to capture InputEvent on Cluster: r=$r")
+                }
+
+                inputMethodManager = getSystemService(InputMethodManager::class.java)
+                clusterViewModel =
+                    clusterViewModelFactoryForTesting?.invoke(this)
+                        ?: ViewModelProvider(this)[ClusterViewModel::class.java]
+                dateTimeViewModel = ViewModelProvider(this)[DateTimeViewModel::class.java]
+                clusterCallDataViewModel =
+                    clusterCallDataViewModelFactoryForTesting?.invoke(this)
+                        ?: ViewModelProvider(this)[ClusterCallDataViewModel::class.java]
+
+                val designComposeCallbacks =
+                    DesignComposeCallbacks(
+                        docReadyCallback = { docId ->
+                            Log.i(TAG, "MainClusterActivity Ready!")
+                            heartbeatLiveData?.observe(this) {
+                                lifecycleScope.launch(Dispatchers.IO) {
+                                    sendHeartbeat()
+                                    if (encodeDataInPixels) {
+                                        setPixelEncodedData()
+                                    }
                                 }
                             }
-                        }
-                        lifecycleScope.launch(Dispatchers.IO) {
-                            Log.i(TAG, "Switched to doc $docId")
-                            sendDocumentSwitched(docId.id)
-                        }
-                    },
-                    newDocDataCallback = { docId, content ->
-                        content?.let {
-                            Log.i(TAG, "$docId updated. size: ${content.size}")
                             lifecycleScope.launch(Dispatchers.IO) {
-                                sendDocumentUpdated(docId.id, ByteString.copyFrom(content))
+                                Log.i(TAG, "Switched to doc $docId")
+                                sendDocumentSwitched(docId.id)
+                            }
+                        },
+                        newDocDataCallback = { docId, content ->
+                            content?.let {
+                                Log.i(TAG, "$docId updated. size: ${content.size}")
+                                lifecycleScope.launch(Dispatchers.IO) {
+                                    sendDocumentUpdated(docId.id, ByteString.copyFrom(content))
+                                }
+                            }
+                        },
+                    )
+
+                doc =
+                    createCluster(
+                        application,
+                        appFocusManager,
+                        clusterViewModel,
+                        dateTimeViewModel,
+                        appCardViewModel,
+                        designComposeCallbacks,
+                        designDocId,
+                        createContextAsUser(UserHandle.CURRENT, 0),
+                        appCardPresenter,
+                        encodeDataInPixels,
+                    )
+
+                DesignSettings.disableToasts()
+                DesignSettings.enableLiveUpdates(this)
+
+                // This requires Design Compose Update, so should be included this
+                // after the update to 0.31 bug: b/372656313
+                // DesignSettings.setRawResourceId(R.raw.design_dcf)
+
+                setContent { MainContent(clusterDoc = doc!!) }
+
+                val harClientType = resources.getInteger(R.integer.har_client_type)
+                Log.d(TAG, "Connecting to HAR. ClientType=$harClientType")
+
+                harryClient =
+                    harryClientFactoryForTesting?.invoke(this, lifecycleScope)
+                        ?: when (harClientType) {
+                            0 ->
+                                HarryGrpcClient(
+                                    getString(R.string.har_ip),
+                                    resources.getInteger(R.integer.har_port),
+                                    getTlsChannelCredentials(),
+                                    lifecycleScope,
+                                )
+                            1 -> HarrySdvGatewayClient(this, lifecycleScope)
+                            else -> {
+                                Log.w(TAG, "Unexpected har_client_type=$harClientType.")
+                                null
                             }
                         }
-                    },
-                )
-
-            doc =
-                Cluster(
-                    application,
-                    appFocusManager,
-                    clusterViewModel,
-                    dateTimeViewModel,
-                    appCardViewModel,
-                    designComposeCallbacks,
-                    designDocId,
-                    createContextAsUser(UserHandle.CURRENT, 0),
-                    appCardPresenter,
-                    encodeDataInPixels,
-                )
-
-            DesignSettings.disableToasts()
-            DesignSettings.enableLiveUpdates(this)
-
-            // This requires Design Compose Update, so should be included this
-            // after the update to 0.31 bug: b/372656313
-            // DesignSettings.setRawResourceId(R.raw.design_dcf)
-
-            setContent { MainContent(clusterDoc = doc!!) }
-
-            val harClientType = resources.getInteger(R.integer.har_client_type)
-            Log.d(TAG, "Connecting to HAR. ClientType=$harClientType")
-
-            harryClient =
-                when (harClientType) {
-                    0 ->
-                        HarryGrpcClient(
-                            getString(R.string.har_ip),
-                            resources.getInteger(R.integer.har_port),
-                            getTlsChannelCredentials(),
-                            lifecycleScope,
-                        )
-                    1 -> HarrySdvGatewayClient(this, lifecycleScope)
-                    else -> {
-                        Log.w(TAG, "Unexpected har_client_type=$harClientType.")
-                        null
-                    }
-                }
-            Log.d(TAG, "Harry client is: $harryClient")
-            heartbeatLiveData = HeartbeatLiveData(HEARTBEAT_INTERVAL_MILLIS)
+                Log.d(TAG, "Harry client is: $harryClient")
+                heartbeatLiveData = HeartbeatLiveData(HEARTBEAT_INTERVAL_MILLIS)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error initializing DriverUI", e)
+            }
         }
     }
 
@@ -471,7 +509,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        appCardServiceManager.unregisterAppCardOrderListener()
+        if (::appCardServiceManager.isInitialized) {
+            appCardServiceManager.unregisterAppCardOrderListener()
+            appCardServiceManager.unbind()
+        }
         doc?.onDestroy()
         userReceiver.unregister(this)
         clusterHomeManager.unregisterClusterNavigationStateListener(mClusterNavigationStateListener)
@@ -481,7 +522,6 @@ class MainActivity : ComponentActivity() {
         for (key in userConnectionMap.keys) {
             cleanupUserProxyService(key)
         }
-        appCardServiceManager.unbind()
     }
 
     override fun onResume() {
@@ -497,7 +537,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun observeCallData() {
-        clusterCallDataViewModel.callData.observe(this) { callData -> doc?.setPhoneData(callData) }
+        if (::clusterCallDataViewModel.isInitialized) {
+            clusterCallDataViewModel.callData.observe(this) { callData ->
+                doc?.setPhoneData(callData)
+            }
+        }
     }
 
     private inner class UserReceiver : BroadcastReceiver() {
@@ -726,5 +770,161 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val TAG = "MainClusterActivity"
         const val HEARTBEAT_INTERVAL_MILLIS = 1000L
+
+        private var carConnectorForTesting: CarConnector? = null
+
+        private var appCardServiceManagerFactoryForTesting: ((Context) -> AppCardServiceManager)? =
+            null
+        private var appCardPresenterFactoryForTesting:
+            ((AppCardViewModel, AppCardServiceManager, Context, DesignDocId) -> AppCardPresenter)? =
+            null
+
+        /**
+         * Sets a factory for [AppCardServiceManager] to standardise dependency injection for
+         * testing.
+         */
+        @androidx.annotation.VisibleForTesting
+        fun setAppCardServiceManagerFactoryForTesting(
+            factory: ((Context) -> AppCardServiceManager)?
+        ) {
+            appCardServiceManagerFactoryForTesting = factory
+        }
+
+        /** Sets a factory for [AppCardPresenter] to allow mocking in tests. */
+        @androidx.annotation.VisibleForTesting
+        fun setAppCardPresenterFactoryForTesting(
+            factory:
+                ((
+                    AppCardViewModel, AppCardServiceManager, Context, DesignDocId,
+                ) -> AppCardPresenter)?
+        ) {
+            appCardPresenterFactoryForTesting = factory
+        }
+
+        private var harryClientFactoryForTesting:
+            ((Context, androidx.lifecycle.LifecycleCoroutineScope) -> HarryClient?)? =
+            null
+
+        @androidx.annotation.VisibleForTesting
+        fun setHarryClientFactoryForTesting(
+            factory: ((Context, androidx.lifecycle.LifecycleCoroutineScope) -> HarryClient?)?
+        ) {
+            harryClientFactoryForTesting = factory
+        }
+
+        private var clusterCallDataViewModelFactoryForTesting:
+            ((ViewModelStoreOwner) -> ClusterCallDataViewModel)? =
+            null
+
+        /**
+         * Sets a factory for [ClusterCallDataViewModel].
+         *
+         * This enables injecting a mock ViewModel during tests, preventing real ViewModel access
+         * which might fail or require extensive mocking of Android components.
+         */
+        @androidx.annotation.VisibleForTesting
+        fun setClusterCallDataViewModelFactoryForTesting(
+            factory: ((ViewModelStoreOwner) -> ClusterCallDataViewModel)?
+        ) {
+            clusterCallDataViewModelFactoryForTesting = factory
+        }
+
+        private var clusterViewModelFactoryForTesting:
+            ((ViewModelStoreOwner) -> ClusterViewModel)? =
+            null
+
+        @androidx.annotation.VisibleForTesting
+        fun setClusterViewModelFactoryForTesting(
+            factory: ((ViewModelStoreOwner) -> ClusterViewModel)?
+        ) {
+            clusterViewModelFactoryForTesting = factory
+        }
+
+        @androidx.annotation.VisibleForTesting
+        fun setCarConnectorForTesting(connector: CarConnector?) {
+            carConnectorForTesting = connector
+        }
+
+        private var disableUserProxyForTesting = false
+
+        @androidx.annotation.VisibleForTesting
+        fun setDisableUserProxyForTesting(disable: Boolean) {
+            disableUserProxyForTesting = disable
+        }
+
+        private var clusterFactoryForTesting:
+            ((
+                application: android.app.Application,
+                appFocusManager: CarAppFocusManager,
+                clusterViewModel: ClusterViewModel,
+                dateTimeViewModel: DateTimeViewModel,
+                appCardViewModel: AppCardViewModel,
+                designComposeCallbacks: DesignComposeCallbacks,
+                designDocId: DesignDocId,
+                context: Context,
+                appCardPresenter: AppCardPresenter,
+                encodeDataInPixels: Boolean,
+            ) -> Cluster)? =
+            null
+
+        @androidx.annotation.VisibleForTesting
+        fun setClusterFactoryForTesting(
+            factory:
+                ((
+                    application: android.app.Application,
+                    appFocusManager: CarAppFocusManager,
+                    clusterViewModel: ClusterViewModel,
+                    dateTimeViewModel: DateTimeViewModel,
+                    appCardViewModel: AppCardViewModel,
+                    designComposeCallbacks: DesignComposeCallbacks,
+                    designDocId: DesignDocId,
+                    context: Context,
+                    appCardPresenter: AppCardPresenter,
+                    encodeDataInPixels: Boolean,
+                ) -> Cluster)?
+        ) {
+            clusterFactoryForTesting = factory
+        }
+    }
+
+    private val carConnector: CarConnector
+        get() = carConnectorForTesting ?: CarConnector()
+
+    private fun createCluster(
+        application: android.app.Application,
+        appFocusManager: CarAppFocusManager,
+        clusterViewModel: ClusterViewModel,
+        dateTimeViewModel: DateTimeViewModel,
+        appCardViewModel: AppCardViewModel,
+        designComposeCallbacks: DesignComposeCallbacks,
+        designDocId: DesignDocId,
+        context: Context,
+        appCardPresenter: AppCardPresenter,
+        encodeDataInPixels: Boolean,
+    ): Cluster {
+        return clusterFactoryForTesting?.invoke(
+            application,
+            appFocusManager,
+            clusterViewModel,
+            dateTimeViewModel,
+            appCardViewModel,
+            designComposeCallbacks,
+            designDocId,
+            context,
+            appCardPresenter,
+            encodeDataInPixels,
+        )
+            ?: Cluster(
+                application,
+                appFocusManager,
+                clusterViewModel,
+                dateTimeViewModel,
+                appCardViewModel,
+                designComposeCallbacks,
+                designDocId,
+                context,
+                appCardPresenter,
+                encodeDataInPixels,
+            )
     }
 }

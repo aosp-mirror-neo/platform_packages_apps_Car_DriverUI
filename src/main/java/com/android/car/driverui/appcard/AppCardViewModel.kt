@@ -124,7 +124,7 @@ class AppCardViewModel(application: Application) :
     override fun onProviderRemoved(packageName: String, authority: String?) {
         logIfDebuggable(msg = "onProviderRemoved")
         synchronized(lock = keysIndex) {
-            var index: Int? = null
+            val toRemove = mutableListOf<AppCardContainerState>()
             appCards.forEach {
                 val identifier = it.identifier.value
                 val isSamePackage = identifier.containsPackage(packageName)
@@ -134,20 +134,17 @@ class AppCardViewModel(application: Application) :
                 // card originating from that package regardless of its authority
                 var isSameAuthority = true
                 authority?.let { isSameAuthority = identifier.containsAuthority(authority) }
-                val key = getKey(it)
 
                 if (isSamePackage && isSameAuthority) {
                     logIfDebuggable(msg = "App card removed: ${it.appCardId}")
-                    index = keysIndex.remove(key)
-                    return@forEach
+                    toRemove.add(it)
                 }
             }
-            index?.let {
-                appCards.removeAt(it)
+
+            if (toRemove.isNotEmpty()) {
+                appCards.removeAll(toRemove)
                 keysIndex.clear()
-                appCards.forEachIndexed { index, state ->
-                    keysIndex[getKey(state as ImageAppCardContainerState)] = index
-                }
+                appCards.forEachIndexed { index, state -> keysIndex[getKey(state)] = index }
             }
         }
     }
@@ -232,6 +229,9 @@ class AppCardViewModel(application: Application) :
     }
 
     private fun updateOffset() {
+        if (availableCardIds.isEmpty()) {
+            return
+        }
         offset++
         offset %= availableCardIds.size
     }
