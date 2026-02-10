@@ -77,6 +77,7 @@ class ClusterLogicTest {
                 context,
                 appCardPresenter,
                 false, // encodeDataInPixels
+                androidx.compose.runtime.mutableStateOf(States.HarVariant.Modern),
             )
     }
 

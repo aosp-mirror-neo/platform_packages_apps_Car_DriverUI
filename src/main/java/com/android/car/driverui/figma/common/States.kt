@@ -127,6 +127,7 @@ class States {
 
     enum class ComponentType {
         Navigation,
+        NavigationSmall,
         Call,
         InCall,
         Media,
@@ -143,6 +144,18 @@ class States {
     enum class HarVariant {
         Retro,
         Modern,
+        Maps,
+    }
+
+    enum class OverlayState {
+        On,
+        Off,
+    }
+
+    enum class MapsLargeState {
+        Small,
+        Large,
+        None,
     }
 
     enum class Theme(val themeName: String) {

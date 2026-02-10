@@ -42,8 +42,8 @@ class VirtualDisplay() {
         activityInfo: ActivityInfo,
         name: String,
         startNestedActivity: Boolean,
+        zOrderMediaOverlay: Boolean = false,
     ) {
-        virtualDisplayView = null
         val context =
             LocalContext.current.createContextAsUser(
                 UserHandle.of(ActivityManager.getCurrentUser()),
@@ -53,23 +53,35 @@ class VirtualDisplay() {
         Column(modifier = modifier.fillMaxSize()) {
             AndroidView(
                 factory = {
-                    val virtualDisplayCallback: VirtualDisplayView.VirtualDisplayViewCallback =
-                        object : VirtualDisplayView.VirtualDisplayViewCallback {
-                            override fun viewCreated(displayId: Int) {
-                                if (startNestedActivity) {
-                                    startNestedActivity(context, displayId, activityInfo)
+                    if (virtualDisplayView == null) {
+                        val virtualDisplayCallback: VirtualDisplayView.VirtualDisplayViewCallback =
+                            object : VirtualDisplayView.VirtualDisplayViewCallback {
+                                override fun viewCreated(displayId: Int) {
+                                    if (startNestedActivity) {
+                                        startNestedActivity(context, displayId, activityInfo)
+                                    }
+                                }
+
+                                override fun viewDestroyed(displayId: Int) {
+                                    // Do NOT release here. Handled by VirtualDisplay.onDestroy()
                                 }
                             }
-
-                            override fun viewDestroyed(displayId: Int) {
-                                virtualDisplayView?.release()
-                                virtualDisplayView = null
+                        virtualDisplayView =
+                            VirtualDisplayView(context, name, virtualDisplayCallback).apply {
+                                if (zOrderMediaOverlay) {
+                                    setZOrderMediaOverlay(true)
+                                }
                             }
-                        }
-                    virtualDisplayView = VirtualDisplayView(context, name, virtualDisplayCallback)
+                    } else {
+                        val parent = virtualDisplayView!!.parent as? android.view.ViewGroup
+                        parent?.removeView(virtualDisplayView)
+                    }
                     virtualDisplayView!!
                 },
                 update = {},
+                onRelease = {
+                    // Do not release the view here to survive recompositions.
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }

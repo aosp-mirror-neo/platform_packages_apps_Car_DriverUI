@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -291,6 +292,7 @@ class MainActivity : ComponentActivity() {
                         createContextAsUser(UserHandle.CURRENT, 0),
                         appCardPresenter,
                         encodeDataInPixels,
+                        harVariantMutableState,
                     )
 
                 DesignSettings.disableToasts()
@@ -368,14 +370,28 @@ class MainActivity : ComponentActivity() {
         CompositionLocalProvider(
             LocalDesignDocSettings provides
                 DesignDocSettings(
-                    customVariantTransition = {
-                        SmartAnimateTransition(
-                            tween(
-                                durationMillis = animationDuration,
-                                easing = animationEasingCurve,
-                            ),
-                            delayMillis = animationDelay,
-                        )
+                    customVariantTransition = { context ->
+                        if (
+                            context.hasVariantProperty("#overlay") ||
+                                context.hasVariantProperty("#maps-large")
+                        ) {
+                            SmartAnimateTransition(
+                                tween(
+                                    // Disabling Animation for overlay and maps
+                                    durationMillis = 0,
+                                    easing = animationEasingCurve,
+                                ),
+                                delayMillis = 0,
+                            )
+                        } else {
+                            SmartAnimateTransition(
+                                tween(
+                                    durationMillis = animationDuration,
+                                    easing = animationEasingCurve,
+                                ),
+                                delayMillis = animationDelay,
+                            )
+                        }
                     }
                 )
         ) {
@@ -741,10 +757,13 @@ class MainActivity : ComponentActivity() {
                     Log.d(TAG, "Enabling heartbeats")
                 }
                 KeyEvent.KEYCODE_V -> {
-                    if (harVariantMutableState.value == States.HarVariant.Retro) {
-                        harVariantMutableState.value = States.HarVariant.Modern
-                    } else {
-                        harVariantMutableState.value = States.HarVariant.Retro
+                    when (harVariantMutableState.value) {
+                        States.HarVariant.Retro ->
+                            harVariantMutableState.value = States.HarVariant.Modern
+                        States.HarVariant.Modern ->
+                            harVariantMutableState.value = States.HarVariant.Maps
+                        States.HarVariant.Maps ->
+                            harVariantMutableState.value = States.HarVariant.Retro
                     }
                 }
                 KeyEvent.KEYCODE_MENU -> {
@@ -864,6 +883,7 @@ class MainActivity : ComponentActivity() {
                 context: Context,
                 appCardPresenter: AppCardPresenter,
                 encodeDataInPixels: Boolean,
+                harVariant: State<States.HarVariant>,
             ) -> Cluster)? =
             null
 
@@ -881,6 +901,7 @@ class MainActivity : ComponentActivity() {
                     context: Context,
                     appCardPresenter: AppCardPresenter,
                     encodeDataInPixels: Boolean,
+                    harVariant: State<States.HarVariant>,
                 ) -> Cluster)?
         ) {
             clusterFactoryForTesting = factory
@@ -901,6 +922,7 @@ class MainActivity : ComponentActivity() {
         context: Context,
         appCardPresenter: AppCardPresenter,
         encodeDataInPixels: Boolean,
+        harVariant: State<States.HarVariant>,
     ): Cluster {
         return clusterFactoryForTesting?.invoke(
             application,
@@ -913,6 +935,7 @@ class MainActivity : ComponentActivity() {
             context,
             appCardPresenter,
             encodeDataInPixels,
+            harVariant,
         )
             ?: Cluster(
                 application,
@@ -925,6 +948,7 @@ class MainActivity : ComponentActivity() {
                 context,
                 appCardPresenter,
                 encodeDataInPixels,
+                harVariant,
             )
     }
 }

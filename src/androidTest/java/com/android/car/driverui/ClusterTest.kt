@@ -70,6 +70,7 @@ class ClusterTest {
                 appContext,
                 appCardPresenter,
                 encodeDataInPixels = false,
+                androidx.compose.runtime.mutableStateOf(States.HarVariant.Modern),
             )
     }
 

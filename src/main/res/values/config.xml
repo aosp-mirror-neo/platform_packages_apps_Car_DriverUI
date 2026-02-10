@@ -19,6 +19,7 @@
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <!--  Activity to present for free navigation -->
     <string name="freeNavigationIntent" translatable="false">intent:#Intent;component=android.car.cluster/.FakeFreeNavigationActivity;launchFlags=0x24000000;end</string>
+    <string name="config_turnCardNavigationIntent" translatable="false">intent:#Intent;component=com.google.android.apps.maps/com.google.android.maps.TurnCardClusterActivity;end</string>
     <bool name="navigationOnly" translatable="false">false</bool>
 
     <!--
