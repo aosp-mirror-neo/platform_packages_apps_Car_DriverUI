@@ -164,7 +164,7 @@ dependencies {
     implementation(files("src/main/libs/libsdvgatewayclient-java.jar"))
     // Stub of the SDV-Gateway client library without gRPC dependencies.
     // The actual implementation is installed in the location
-    // /apex/com.sdv.google.gateway.client/javalib/libsdvgatewayclient-java-sdk.jar
+    // /apex/com.android.sdv.gateway.client/javalib/libsdvgatewayclient-java-sdk.jar
     compileOnly(files("src/main/libs/libsdvgatewayclient-java-sdk.jar"))
 
     compileOnly(files(project.extra["lib_car_system_stubs"].toString()))
