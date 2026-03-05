@@ -205,7 +205,7 @@ class HarrySdvGatewayClient(
 
     override fun variantSwitch(nodeId: String, variantSpec: String) {
         if (!checkStub()) {
-            Log.e(TAG, "documentUpdated: invalid stub")
+            Log.e(TAG, "variantSwitch: invalid stub")
             return
         }
         coroutineScope.launch(Dispatchers.IO) {
@@ -228,7 +228,7 @@ class HarrySdvGatewayClient(
 
     override fun changeContainerConfiguration(width: Int, height: Int, dpi: Int, displayId: Int) {
         if (!checkStub()) {
-            Log.e(TAG, "documentUpdated: invalid stub")
+            Log.e(TAG, "changeContainerConfiguration: invalid stub")
             return
         }
         coroutineScope.launch(Dispatchers.IO) {

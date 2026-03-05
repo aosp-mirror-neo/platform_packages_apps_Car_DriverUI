@@ -33,7 +33,6 @@
   <uses-permission android:name="android.car.permission.CAR_MONITOR_INPUT"/>
   <uses-permission android:name="android.car.permission.CAR_INFO" />
   <uses-permission android:name="android.permission.ACTIVITY_EMBEDDING" tools:ignore="ProtectedPermissions" />
-  <uses-permission android:name="android.permission.CONNECTIVITY_USE_RESTRICTED_NETWORKS" tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.CONTROL_INCALL_EXPERIENCE" tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS" tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS_FULL" tools:ignore="ProtectedPermissions" />
@@ -68,6 +67,8 @@
   <!-- for SDV Gateway -->
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.CONNECTIVITY_USE_RESTRICTED_NETWORKS" tools:ignore="ProtectedPermissions" />
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
   <uses-permission android:name="android.permission.MANAGE_ETHERNET_NETWORKS" tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
@@ -85,7 +86,6 @@
       android:icon="@mipmap/ic_launcher"
       android:label="@string/app_name"
       android:persistent="false"
-      android:roundIcon="@mipmap/ic_launcher_round"
       android:supportsRtl="true"
       android:taskAffinity="${applicationId}"
       android:theme="@style/Theme.DriverUI"
@@ -124,11 +124,9 @@
         android:configChanges="uiMode|mcc|mnc|locale|layoutDirection"
         android:excludeFromRecents="true"
         android:exported="true"
-        android:label="@string/app_name"
         android:launchMode="singleTask"
         android:screenOrientation="nosensor"
-        android:showForAllUsers="true"
-        android:theme="@style/Theme.DriverUI.NoActionBar">
+        android:showForAllUsers="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.DEFAULT" />

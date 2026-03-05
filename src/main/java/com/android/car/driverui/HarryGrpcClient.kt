@@ -18,7 +18,6 @@ package com.android.car.driverui
 
 import android.os.SystemClock
 import android.util.Log
-import com.android.car.driverui.HarrySdvGatewayClient.Companion.TAG
 import com.google.displaysafety.harry.ChangeContainerConfigurationRequest
 import com.google.displaysafety.harry.ChangeVariantRequest
 import com.google.displaysafety.harry.DesignTokenUpdateRequest

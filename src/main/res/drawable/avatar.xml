@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
- * Copyright 2024 The Android Open Source Project
+ * Copyright 2025 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,13 +15,15 @@
  * limitations under the License.
   -->
 
-<resources xmlns:android="http://schemas.android.com/apk/res/android">
-    <!--
-        These are unresolved references from the AOSP AAR files; since we don't use the
-        views in those AAR files, we don't care if we have suitable attributes or not,
-        we just want resource linking to succeed.
-    -->
-    <style name="Preference"></style>
-    <style name="PreferenceFragment"></style>
-    <style name="PreferenceFragmentList"></style>
-</resources>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/avatar_background"/>
+        </shape>
+    </item>
+    <item>
+        <inset
+            android:drawable="@drawable/avatar_foreground"
+            android:inset="10%"/>
+    </item>
+</layer-list>
