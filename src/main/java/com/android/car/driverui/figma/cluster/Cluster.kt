@@ -336,6 +336,7 @@ class Cluster(
         panel2State.value = Panel2.media
         panel3State.value = Panel3.none
         panel2ComponentState.value = ComponentType.NoMedia
+        panel3ComponentState.value = ComponentType.None
         mediaPlayerState.value = MediaPlayerState.nomedia
     }
 
@@ -421,30 +422,84 @@ class Cluster(
         // Priority for Panel2 -> Phone, Nav, Media.
         when {
             hasActivePhoneCall -> {
-                if (phoneCallState == PhoneCallState.incall) {
-                    updatePanel2ComponentState(ComponentType.InCall)
-                } else {
-                    updatePanel2ComponentState(ComponentType.Call)
+                val callState =
+                    if (phoneCallState == PhoneCallState.incall) ComponentType.InCall
+                    else ComponentType.Call
+                val callStateThin =
+                    if (phoneCallState == PhoneCallState.incall) ComponentType.InCallThin
+                    else ComponentType.CallThin
+                when (currentHarVariant) {
+                    States.HarVariant.Compact -> {
+                        panel3ComponentState.value = callState
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    States.HarVariant.Thin -> {
+                        panel3ComponentState.value = callStateThin
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    else -> {
+                        updatePanel2ComponentState(callState)
+                        panel3ComponentState.value = ComponentType.None
+                    }
                 }
                 // To support alternate designs
                 updatePanel2State(Panel2.phone)
             }
             navEnabled -> {
-                if (mapsLargeState == MapsLargeState.Large) {
-                    updatePanel2ComponentState(ComponentType.None)
-                } else {
-                    updatePanel2ComponentState(ComponentType.Navigation)
+                when (currentHarVariant) {
+                    States.HarVariant.Compact -> {
+                        panel3ComponentState.value = ComponentType.Navigation
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    States.HarVariant.Thin -> {
+                        panel3ComponentState.value = ComponentType.NavigationThin
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    else -> {
+                        if (mapsLargeState == MapsLargeState.Large) {
+                            updatePanel2ComponentState(ComponentType.None)
+                        } else {
+                            updatePanel2ComponentState(ComponentType.Navigation)
+                        }
+                        panel3ComponentState.value = ComponentType.None
+                    }
                 }
 
                 // To support alternate designs
                 updatePanel2State(Panel2.nav)
             }
             hasValidMediaData(mediaData) -> {
-                updatePanel2ComponentState(ComponentType.Media)
+                when (currentHarVariant) {
+                    States.HarVariant.Compact -> {
+                        panel3ComponentState.value = ComponentType.Media
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    States.HarVariant.Thin -> {
+                        panel3ComponentState.value = ComponentType.MediaThin
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    else -> {
+                        updatePanel2ComponentState(ComponentType.Media)
+                        panel3ComponentState.value = ComponentType.None
+                    }
+                }
                 // To support alternate designs
                 updatePanel2State(Panel2.media)
             }
-            else -> setupPanelsToDefaultState()
+            else -> {
+                setupPanelsToDefaultState()
+                when (currentHarVariant) {
+                    States.HarVariant.Compact -> {
+                        panel3ComponentState.value = ComponentType.NoMedia
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    States.HarVariant.Thin -> {
+                        panel3ComponentState.value = ComponentType.NoMediaThin
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    else -> {}
+                }
+            }
         }
 
         var powerLevel = 0.0F
