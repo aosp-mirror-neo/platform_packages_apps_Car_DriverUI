@@ -760,10 +760,7 @@ class MainActivity : ComponentActivity() {
                     when (harVariantMutableState.value) {
                         States.HarVariant.Retro ->
                             harVariantMutableState.value = States.HarVariant.Modern
-                        States.HarVariant.Modern ->
-                            harVariantMutableState.value = States.HarVariant.Maps
-                        States.HarVariant.Maps ->
-                            harVariantMutableState.value = States.HarVariant.Retro
+                        else -> harVariantMutableState.value = States.HarVariant.Retro
                     }
                 }
                 KeyEvent.KEYCODE_MENU -> {
