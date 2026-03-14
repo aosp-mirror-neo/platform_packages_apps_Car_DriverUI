@@ -328,7 +328,7 @@ class HarrySdvGatewayClient(
         const val SDV_VM_NAME = ""
         const val SDV_SERVICE_PACKAGE_NAME = "com.sdv.google.display_safety"
         const val SDV_SERVICE_BUNDLE_NAME = "HarSdvServiceBundle"
-        const val SDV_SERVICE_UNIT_NAME = "com-sdv-google-display-safety-driver-ui-service"
+        const val SDV_SERVICE_UNIT_NAME = "driver-ui-service"
 
         // initComms cannot be called multiple times from the same process.
         private var sdvGatewayClient: SdvGatewayClient? = null
