@@ -70,4 +70,10 @@ interface HarryClient {
      * @param displayId The displayId of the device where DriverUI is running.
      */
     fun changeContainerConfiguration(width: Int, height: Int, dpi: Int, displayId: Int)
+
+    /** Gets the current theme name. */
+    fun getCurrentTheme(): String
+
+    /** Gets the current variable mode. */
+    fun getCurrentMode(): String
 }

@@ -65,4 +65,7 @@
     <bool name="app_card_is_interactable" translatable="false">false</bool>
     <string-array name="initial_app_cards">
     </string-array>
+
+    <!-- Enable AppFunction capabilities for AI agent control -->
+    <bool name="config_enableAppFunctions" translatable="false">true</bool>
 </resources>

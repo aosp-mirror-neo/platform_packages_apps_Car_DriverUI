@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var appCardServiceManager: AppCardServiceManager
 
     private val themeMutableState = mutableStateOf<States.Theme>(States.Theme.MaterialTheme)
+    private val modeMutableState = mutableStateOf<States.VariableMode>(States.VariableMode.Dark)
 
     // For testing only: This is used to switch HAR UI Variants with KeyEvents.
     private val harVariantMutableState = mutableStateOf<States.HarVariant>(States.HarVariant.Retro)
@@ -160,6 +161,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        instance = this
         Log.d("testx", "started")
         // Verify LiveSync classes are available
         try {
@@ -324,6 +326,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                 Log.d(TAG, "Harry client is: $harryClient")
+                DriverUIApplication.harryClient = harryClient
                 heartbeatLiveData = HeartbeatLiveData(HEARTBEAT_INTERVAL_MILLIS)
             } catch (e: Exception) {
                 Log.e(TAG, "Error initializing DriverUI", e)
@@ -344,7 +347,7 @@ class MainActivity : ComponentActivity() {
         // The variable theme (collection) override to use from Figma
         val theme = remember { themeMutableState }
         // The Light/Dark mode overridecd
-        val mode = remember { mutableStateOf(States.VariableMode.Dark) }
+        val mode = remember { modeMutableState }
         // Currently selected locale.
         val locale =
             remember(ConfigurationCompat.getLocales(localConfigs)) {
@@ -525,6 +528,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (instance == this) {
+            instance = null
+        }
         if (::appCardServiceManager.isInitialized) {
             appCardServiceManager.unregisterAppCardOrderListener()
             appCardServiceManager.unbind()
@@ -787,6 +793,8 @@ class MainActivity : ComponentActivity() {
         const val TAG = "MainClusterActivity"
         const val HEARTBEAT_INTERVAL_MILLIS = 1000L
 
+        var instance: MainActivity? = null
+
         private var carConnectorForTesting: CarConnector? = null
 
         private var appCardServiceManagerFactoryForTesting: ((Context) -> AppCardServiceManager)? =
@@ -947,5 +955,28 @@ class MainActivity : ComponentActivity() {
                 encodeDataInPixels,
                 harVariant,
             )
+    }
+
+    fun setClusterMode(modeName: String) {
+        try {
+            modeMutableState.value = States.VariableMode.valueOf(modeName)
+            Log.d(TAG, "Updated mode to $modeName")
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Unknown mode: $modeName")
+        }
+    }
+
+    fun setClusterTheme(themeName: String) {
+        try {
+            themeMutableState.value = States.Theme.valueOf(themeName)
+            Log.d(TAG, "Updated theme to $themeName")
+        } catch (e: IllegalArgumentException) {
+            try {
+                harVariantMutableState.value = States.HarVariant.valueOf(themeName)
+                Log.d(TAG, "Updated harVariant to $themeName")
+            } catch (e2: IllegalArgumentException) {
+                Log.e(TAG, "Unknown theme/variant: $themeName")
+            }
+        }
     }
 }

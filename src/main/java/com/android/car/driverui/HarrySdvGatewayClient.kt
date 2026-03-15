@@ -49,6 +49,13 @@ class HarrySdvGatewayClient(
     private var channel: ManagedChannel? = null
     private var stub: DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub? = null
 
+    private var currentTheme: String = "MaterialTheme"
+    private var currentMode: String = "Dark"
+
+    override fun getCurrentTheme(): String = currentTheme
+
+    override fun getCurrentMode(): String = currentMode
+
     override fun heartbeat() {
         if (!checkStub()) {
             Log.e(TAG, "heartbeat: invalid stub")
@@ -161,6 +168,8 @@ class HarrySdvGatewayClient(
     }
 
     override fun designTokenUpdate(theme: String, variableMode: String) {
+        currentTheme = theme
+        currentMode = variableMode
         if (!checkStub()) {
             Log.e(TAG, "designTokenUpdate: invalid stub")
             return

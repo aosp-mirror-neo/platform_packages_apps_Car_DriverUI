@@ -48,6 +48,13 @@ class HarryGrpcClient(
     private var channel: ManagedChannel
     private var stub: DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub
 
+    private var currentTheme: String = "MaterialTheme"
+    private var currentMode: String = "Dark"
+
+    override fun getCurrentTheme(): String = currentTheme
+
+    override fun getCurrentMode(): String = currentMode
+
     override fun heartbeat() {
         coroutineScope.launch(Dispatchers.IO) {
             try {
@@ -99,6 +106,8 @@ class HarryGrpcClient(
     }
 
     override fun designTokenUpdate(theme: String, variableMode: String) {
+        currentTheme = theme
+        currentMode = variableMode
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val response =
