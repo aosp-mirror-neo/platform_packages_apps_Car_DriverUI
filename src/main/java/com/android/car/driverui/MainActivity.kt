@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
                 val designComposeCallbacks =
                     DesignComposeCallbacks(
                         docReadyCallback = { docId ->
-                            Log.i(TAG, "MainClusterActivity Ready!")
+                            Log.i(TAG, "DriverUI MainActivity Ready!")
                             heartbeatLiveData?.observe(this) {
                                 lifecycleScope.launch(Dispatchers.IO) {
                                     sendHeartbeat()
@@ -790,7 +790,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        const val TAG = "MainClusterActivity"
+        const val TAG = "MainActivity"
         const val HEARTBEAT_INTERVAL_MILLIS = 1000L
 
         var instance: MainActivity? = null
