@@ -89,8 +89,7 @@
       android:persistent="false"
       android:supportsRtl="true"
       android:taskAffinity="${applicationId}"
-      android:theme="@style/Theme.DriverUI"
-      android:usesCleartextTraffic="true">
+      android:theme="@style/Theme.DriverUI">
 
     <uses-library
         android:name="libsdvgatewayclient-java-sdk"
