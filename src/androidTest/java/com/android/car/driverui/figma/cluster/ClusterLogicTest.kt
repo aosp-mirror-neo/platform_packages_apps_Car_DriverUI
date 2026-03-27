@@ -124,11 +124,13 @@ class ClusterLogicTest {
     fun testSetupPanelsToDefaultState() {
         // Set some non-defaults
         cluster.updatePanel1State(States.Panel1.nav)
+        cluster.panel3ComponentState.value = States.ComponentType.Media
 
         cluster.setupPanelsToDefaultState()
 
         assertEquals(States.Panel1.none, cluster.panel1State.value)
         assertEquals(States.Panel2.media, cluster.panel2State.value)
+        assertEquals(States.ComponentType.None, cluster.panel3ComponentState.value)
         assertEquals(States.MediaPlayerState.nomedia, cluster.mediaPlayerState.value)
     }
 

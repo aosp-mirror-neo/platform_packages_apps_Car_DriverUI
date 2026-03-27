@@ -128,10 +128,15 @@ class States {
     enum class ComponentType {
         Navigation,
         NavigationSmall,
+        NavigationThin,
         Call,
         InCall,
+        CallThin,
+        InCallThin,
         Media,
         NoMedia,
+        MediaThin,
+        NoMediaThin,
         Bootup,
         Alert,
         Gauge,
@@ -145,6 +150,8 @@ class States {
         Retro,
         Modern,
         Maps,
+        Compact,
+        Thin,
     }
 
     enum class OverlayState {
