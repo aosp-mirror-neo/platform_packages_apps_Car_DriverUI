@@ -97,16 +97,18 @@ class VirtualDisplay() {
             val intent =
                 Intent(Intent.ACTION_MAIN)
                     .setComponent(nestedActivity)
-                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
             val activityOptions: ActivityOptions =
                 ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
             context.startActivityAsUser(
                 intent,
                 activityOptions.toBundle(),
                 UserHandle.of(ActivityManager.getCurrentUser()),
-            ) ?: Log.i(TAG, "Invalid service.  Cannot start activity in fixed activity mode.")
+            ) ?: Log.i(TAG, "Invalid service. Cannot start activity in fixed activity mode.")
         } catch (ex: ActivityNotFoundException) {
             Log.e(TAG, "Unable to start nested activity: $nestedActivity", ex)
+        } catch (ex: SecurityException) {
+            Log.e(TAG, "SecurityException starting nested activity: $nestedActivity", ex)
         }
     }
 
@@ -114,6 +116,21 @@ class VirtualDisplay() {
         virtualDisplayView?.release()
         virtualDisplayView = null
     }
+
+    /*
+     * Example on how to set insets on the virtual display:
+     *
+     * private fun exampleSetInsets(context: Context, displayId: Int, virtualDisplayView: VirtualDisplayView?) {
+     *     val bottomInsetPx = (300 * context.resources.displayMetrics.density).toInt()
+     *     Log.i(TAG, "DriverUI applying insets of bottom $bottomInsetPx to VirtualDisplay $displayId")
+     *
+     *     val vHeight = virtualDisplayView?.height ?: 0
+     *     val vWidth = virtualDisplayView?.width ?: 0
+     *     virtualDisplayView?.setInsets(
+     *         android.graphics.Rect(0, vHeight - bottomInsetPx, vWidth, vHeight)
+     *     )
+     * }
+     */
 
     companion object {
         const val TAG = "VirtualDisplay"

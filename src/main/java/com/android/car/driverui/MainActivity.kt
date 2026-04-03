@@ -225,6 +225,7 @@ class MainActivity : ComponentActivity() {
                 )
 
                 userReceiver.register(this)
+                simulateKeyReceiver.register(this)
                 harVariantReceiver.register(this)
 
                 Log.i(TAG, "UserHandle.CURRENT = ${UserHandle.CURRENT}")
@@ -539,6 +540,8 @@ class MainActivity : ComponentActivity() {
         }
         doc?.onDestroy()
         userReceiver.unregister(this)
+        simulateKeyReceiver.unregister(this)
+        harVariantReceiver.unregister(this)
         clusterHomeManager.unregisterClusterNavigationStateListener(mClusterNavigationStateListener)
         userManager.removeListener(mUserLifecycleListener)
         // mAppFocusManager?.removeFocusListener(mAppFocusChangedListener)
@@ -567,6 +570,31 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private inner class SimulateKeyReceiver : BroadcastReceiver() {
+        fun register(context: Context) {
+            context.registerReceiverForAllUsers(
+                this,
+                IntentFilter("com.android.car.driverui.SIMULATE_KEY"),
+                null,
+                null,
+                Context.RECEIVER_EXPORTED,
+            )
+        }
+
+        fun unregister(context: Context) {
+            context.unregisterReceiver(this)
+        }
+
+        override fun onReceive(context: Context, intent: Intent) {
+            val keyCode = intent.getIntExtra("keyCode", -1)
+            if (keyCode != -1) {
+                handleDebugKeyEvent(keyCode)
+            }
+        }
+    }
+
+    private val simulateKeyReceiver = SimulateKeyReceiver()
 
     private inner class HarVariantReceiver : BroadcastReceiver() {
         fun register(context: Context) {
