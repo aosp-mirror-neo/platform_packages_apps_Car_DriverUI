@@ -17,16 +17,20 @@
 package com.android.car.driverui
 
 import android.content.Context
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.view.Display
 import android.view.Surface
 import android.view.SurfaceHolder
+import android.view.View
+import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
 import org.mockito.Mockito.any
@@ -43,17 +47,15 @@ class VirtualDisplayViewTest {
     @Mock private lateinit var mockCallback: VirtualDisplayView.VirtualDisplayViewCallback
     @Mock private lateinit var mockSurfaceHolder: SurfaceHolder
     @Mock private lateinit var mockSurface: Surface
+    @Mock private lateinit var mockDisplayContext: Context
+    @Mock private lateinit var mockWindowContext: Context
+    @Mock private lateinit var mockWindowManager: WindowManager
 
     private lateinit var context: Context
 
     @Before
     fun setUp() {
         MockitoAnnotations.initMocks(this)
-
-        // Use a wrapper context or just spy on the application context?
-        // Spying on ApplicationProvider.getApplicationContext() is hard because system service
-        // lookup.
-        // Better to use a ContextWrapper that returns our mock DisplayManager.
 
         val app = ApplicationProvider.getApplicationContext<Context>()
         context =
@@ -64,7 +66,16 @@ class VirtualDisplayViewTest {
                     }
                     return super.getSystemService(name)
                 }
+
+                override fun createDisplayContext(display: Display): Context {
+                    return mockDisplayContext
+                }
             }
+
+        `when`(mockDisplayContext.createWindowContext(anyInt(), any()))
+            .thenReturn(mockWindowContext)
+        `when`(mockWindowContext.getSystemService(WindowManager::class.java))
+            .thenReturn(mockWindowManager)
 
         `when`(
                 mockDisplayManager.createVirtualDisplay(
@@ -99,13 +110,6 @@ class VirtualDisplayViewTest {
     fun testSurfaceChanged_createsVirtualDisplay() {
         val view = VirtualDisplayView(context, "TestDisplay", mockCallback)
 
-        // We need to access the SurfaceHolder.Callback added in init.
-        // VirtualDisplayView calls holder.addCallback(mSurfaceViewCallback).
-        // Since we didn't mock SurfaceView infrastructure (it's real), getting the callback via
-        // standard methods might be hard if we don't control the Holder returned by getHolder().
-        // SurfaceView.getHolder() returns a private implementation.
-
-        // However, we can use reflection to get 'mSurfaceViewCallback' field from the view.
         val callbackField = VirtualDisplayView::class.java.getDeclaredField("mSurfaceViewCallback")
         callbackField.isAccessible = true
         val callback = callbackField.get(view) as SurfaceHolder.Callback
@@ -136,8 +140,6 @@ class VirtualDisplayViewTest {
         listenerField.isAccessible = true
         val listener = listenerField.get(view) as DisplayManager.DisplayListener
 
-        // Simulate display added (id 123)
-        // First we need to trigger creation so 'virtualDisplayId' is 123.
         val callbackField = VirtualDisplayView::class.java.getDeclaredField("mSurfaceViewCallback")
         callbackField.isAccessible = true
         val callback = callbackField.get(view) as SurfaceHolder.Callback
@@ -163,5 +165,39 @@ class VirtualDisplayViewTest {
         view.release()
 
         verify(mockVirtualDisplay).release()
+    }
+
+    @Test
+    fun testSetInsets() {
+        val view = VirtualDisplayView(context, "TestDisplay", mockCallback)
+        val callbackField = VirtualDisplayView::class.java.getDeclaredField("mSurfaceViewCallback")
+        callbackField.isAccessible = true
+        val callback = callbackField.get(view) as SurfaceHolder.Callback
+        callback.surfaceChanged(mockSurfaceHolder, 0, 100, 100)
+
+        val insets = Rect(10, 20, 30, 40)
+        view.setInsets(insets)
+
+        // Process main looper messages to trigger the Handler.post block
+        // Wait for the handler to process the message if Robolectric is not configured to be PAUSED
+        // Actually since we use Robolectric, ShadowLooper.idleMainLooper() would run it.
+        // Let's just use it directly or sleep briefly if it's a real looper (Robolectric executes
+        // inline by default if unpaused).
+
+        try {
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .waitForIdleSync()
+        } catch (e: Throwable) {
+            // Ignore
+        }
+
+        val paramsCaptor = ArgumentCaptor.forClass(WindowManager.LayoutParams::class.java)
+        verify(mockWindowManager, org.mockito.Mockito.atLeastOnce())
+            .addView(any(View::class.java), paramsCaptor.capture())
+
+        val params = paramsCaptor.value
+        assert(params.gravity == (android.view.Gravity.TOP or android.view.Gravity.LEFT))
+        assert(params.x == 0)
+        assert(params.y == 0)
     }
 }

@@ -225,8 +225,8 @@ constructor(
         val view = View(windowContext)
         val params =
             WindowManager.LayoutParams(
-                insets.width(),
-                insets.height(),
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -234,16 +234,23 @@ constructor(
                 PixelFormat.TRANSLUCENT,
             )
         params.gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT
-        params.x = insets.left
-        params.y = insets.top
+        params.x = 0
+        params.y = 0
         params.setInsetsParams(
             listOf(
                 WindowManager.InsetsParams(WindowInsets.Type.systemOverlays())
-                    .setInsetsSize(Insets.of(0, 0, 0, insets.height()))
+                    .setInsetsSize(Insets.of(insets.left, 0, 0, 0)),
+                WindowManager.InsetsParams(WindowInsets.Type.systemOverlays())
+                    .setInsetsSize(Insets.of(0, insets.top, 0, 0)),
+                WindowManager.InsetsParams(WindowInsets.Type.systemOverlays())
+                    .setInsetsSize(Insets.of(0, 0, insets.right, 0)),
+                WindowManager.InsetsParams(WindowInsets.Type.systemOverlays())
+                    .setInsetsSize(Insets.of(0, 0, 0, insets.bottom)),
             )
         )
 
         val wm = windowContext.getSystemService(WindowManager::class.java)
+
         Handler(Looper.getMainLooper()).post {
             try {
                 mInsetsOverlayView?.let { wm?.removeView(it) }
