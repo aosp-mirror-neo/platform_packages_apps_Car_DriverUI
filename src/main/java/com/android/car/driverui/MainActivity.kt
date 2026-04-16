@@ -331,7 +331,7 @@ class MainActivity : ComponentActivity() {
                 Log.d(TAG, "Harry client is: $harryClient")
                 DriverUIApplication.harryClient = harryClient
                 heartbeatLiveData = HeartbeatLiveData(HEARTBEAT_INTERVAL_MILLIS)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.e(TAG, "Error initializing DriverUI", e)
             }
         }

@@ -271,8 +271,8 @@ class HarrySdvGatewayClient(
                 sdvGatewayClient = SdvGatewayClient()
                 sdvGatewayClient?.initComms(context.packageName, SDV_SERVICE_BUNDLE_NAME)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "SdvGatewayClient initComms exception: $e.  Cause: ${e.cause}")
+        } catch (e: Throwable) {
+            Log.e(TAG, "SdvGatewayClient initComms error: $e.  Cause: ${e.cause}")
             return
         }
 
