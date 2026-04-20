@@ -360,6 +360,10 @@ class Cluster(
             TAG,
             "MainFrame, HarVariant: $currentHarVariant, NavEnabled: $navEnabled, OverlayState: $overlayState, MapsLargeState: $mapsLargeState",
         )
+        Log.i(
+            TAG,
+            "MainFrame, panel1: ${panel1ComponentState.value}, panel2: ${panel2ComponentState.value}, panel3: ${panel3ComponentState.value}",
+        )
 
         val dateTimeState = dateTimeViewModel.dateTime.observeAsState(LocalDateTime.now())
         val gearSelection = vehicleState.gearSelection.value
@@ -500,6 +504,14 @@ class Cluster(
                     else -> {}
                 }
             }
+        }
+
+        if (
+            currentHarVariant == States.HarVariant.ModernADAS ||
+                currentHarVariant == States.HarVariant.RetroADAS
+        ) {
+            updatePanel2ComponentState(ComponentType.None)
+            panel3ComponentState.value = ComponentType.None
         }
 
         var powerLevel = 0.0F

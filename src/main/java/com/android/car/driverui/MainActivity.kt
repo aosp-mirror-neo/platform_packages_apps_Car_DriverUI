@@ -620,6 +620,8 @@ class MainActivity : ComponentActivity() {
                 "Maps" -> updateHarVariant(States.HarVariant.Maps)
                 "Compact" -> updateHarVariant(States.HarVariant.Compact)
                 "Thin" -> updateHarVariant(States.HarVariant.Thin)
+                "ModernADAS" -> updateHarVariant(States.HarVariant.ModernADAS)
+                "RetroADAS" -> updateHarVariant(States.HarVariant.RetroADAS)
             }
         }
     }
@@ -825,6 +827,14 @@ class MainActivity : ComponentActivity() {
                     when (harVariantMutableState.value) {
                         States.HarVariant.Compact -> States.HarVariant.Thin
                         else -> States.HarVariant.Compact
+                    }
+                updateHarVariant(nextVariant)
+            }
+            KeyEvent.KEYCODE_Y -> {
+                val nextVariant =
+                    when (harVariantMutableState.value) {
+                        States.HarVariant.RetroADAS -> States.HarVariant.ModernADAS
+                        else -> States.HarVariant.RetroADAS
                     }
                 updateHarVariant(nextVariant)
             }
