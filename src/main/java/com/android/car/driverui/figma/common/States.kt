@@ -152,6 +152,8 @@ class States {
         Maps,
         Compact,
         Thin,
+        ModernADAS,
+        RetroADAS,
     }
 
     enum class OverlayState {
