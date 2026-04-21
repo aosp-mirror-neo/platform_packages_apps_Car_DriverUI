@@ -215,6 +215,11 @@ class Cluster(
         // The generated HarryMain method is not invoked.
         @DesignComponent(node = "#HAR-stage") fun HarryMain()
 
+        // Node to just fetch the #Harry-display-ivi frame and pass to Harry over the communications
+        // channel.
+        // The generated HarryMainDisplayIvi method is not invoked.
+        @DesignComponent(node = "#HAR-stage-display-ivi") fun HarryMainDisplayIvi()
+
         @DesignComponent(node = "#android-stage")
         fun AndroidMain(
             // The current view mode
