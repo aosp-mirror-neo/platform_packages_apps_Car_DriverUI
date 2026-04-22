@@ -1,0 +1,10 @@
+// go/keep-sorted start
+{
+  "display_safety_host_presubmit": [
+    {
+      "name": "driverui_host_tests",
+      "host": true
+    }
+  ]
+}
+// go/keep-sorted end

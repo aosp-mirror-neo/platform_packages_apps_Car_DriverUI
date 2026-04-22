@@ -1,0 +1,47 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+filegroup {
+    name: "driverui_dcf_files",
+    srcs: ["src/main/assets/figma/ClusterDoc_*.dcf"],
+}
+
+rust_test_host {
+    name: "driverui_host_tests",
+    srcs: ["host_tests/driverui_host_tests.rs"],
+    test_suites: ["catbox"],
+    data: [
+        ":dc_dcf_info",
+        "//packages/services/display_safety/service/harry-prebuilt:harry_asset_documents_files",
+        "//packages/services/display_safety/service/harry-prebuilt:harry_sdv_config_files",
+        ":driverui_dcf_files",
+    ],
+    rustlibs: [
+        "libserde_json",
+        "libdc_figma_import",
+    ],
+}
+
+genrule {
+    name: "driverui_dcf_info_json_gen",
+    srcs: [
+        ":driverui_dcf_files",
+    ],
+    tools: [
+        "dc_dcf_info",
+        "//packages/services/display_safety/utils/dcf-info:dcf_info_gen",
+    ],
+    cmd: "$(location //packages/services/display_safety/utils/dcf-info:dcf_info_gen) $(location dc_dcf_info) $(out) $(in)",
+    out: ["driverui_dcf_info.json"],
+}
+
+prebuilt_etc {
+    name: "driverui_dcf_info_dist",
+    src: ":driverui_dcf_info_json_gen",
+    filename: "driverui_dcf_info.json",
+    dist: {
+        targets: ["dist_files"],
+        dest: "driverui_dcf_info.json",
+    },
+}

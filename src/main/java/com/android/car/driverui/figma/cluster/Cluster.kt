@@ -561,14 +561,8 @@ class Cluster(
                 phoneCallerImage = { ctx ->
                     AsyncImage(
                         model = callData?.callerAvatarUri ?: "",
-                        placeholder =
-                            painterResource(
-                                id = R.drawable.product_logo_avatar_anonymous_color_120
-                            ),
-                        error =
-                            painterResource(
-                                id = R.drawable.product_logo_avatar_anonymous_color_120
-                            ),
+                        placeholder = painterResource(id = R.drawable.avatar),
+                        error = painterResource(id = R.drawable.avatar),
                         contentDescription = "Phone caller image",
                         modifier = ctx.layoutModifier.fillMaxSize().clip(CircleShape),
                     )
