@@ -798,47 +798,54 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleDebugKeyEvent(keyCode: Int) {
-        // Test these changes with following adb command.
-        // adb -s shell cmd car_service inject-key -d 1 KEY_CODE
-        when (keyCode) {
-            KeyEvent.KEYCODE_1 -> themeMutableState.value = States.Theme.MaterialTheme
-            KeyEvent.KEYCODE_2 -> themeMutableState.value = States.Theme.CustomTheme
-            KeyEvent.KEYCODE_3 -> themeMutableState.value = States.Theme.LocalMaterialTheme
-            KeyEvent.KEYCODE_4 -> themeMutableState.value = States.Theme.LocalCustomTheme
-            KeyEvent.KEYCODE_5 -> themeMutableState.value = States.Theme.MaterialYou
-            KeyEvent.KEYCODE_N -> {
-                disableHearbeatsForTesting = true
-                Log.d(TAG, "Disabling heartbeats")
+        try {
+            // Test these changes with following adb command.
+            // adb -s shell cmd car_service inject-key -d 1 KEY_CODE
+            when (keyCode) {
+                KeyEvent.KEYCODE_1 -> themeMutableState.value = States.Theme.MaterialTheme
+                KeyEvent.KEYCODE_2 -> themeMutableState.value = States.Theme.CustomTheme
+                KeyEvent.KEYCODE_3 -> themeMutableState.value = States.Theme.LocalMaterialTheme
+                KeyEvent.KEYCODE_4 -> themeMutableState.value = States.Theme.LocalCustomTheme
+                KeyEvent.KEYCODE_5 -> themeMutableState.value = States.Theme.MaterialYou
+                KeyEvent.KEYCODE_N -> {
+                    disableHearbeatsForTesting = true
+                    Log.d(TAG, "Disabling heartbeats")
+                }
+                KeyEvent.KEYCODE_H -> {
+                    disableHearbeatsForTesting = false
+                    Log.d(TAG, "Enabling heartbeats")
+                }
+                KeyEvent.KEYCODE_V -> {
+                    val nextVariant =
+                        when (harVariantMutableState.value) {
+                            States.HarVariant.Retro -> States.HarVariant.Modern
+                            else -> States.HarVariant.Retro
+                        }
+                    updateHarVariant(nextVariant)
+                }
+                KeyEvent.KEYCODE_W -> {
+                    val nextVariant =
+                        when (harVariantMutableState.value) {
+                            States.HarVariant.Compact -> States.HarVariant.Thin
+                            else -> States.HarVariant.Compact
+                        }
+                    updateHarVariant(nextVariant)
+                }
+                KeyEvent.KEYCODE_Y -> {
+                    val nextVariant =
+                        when (harVariantMutableState.value) {
+                            States.HarVariant.RetroADAS -> States.HarVariant.ModernADAS
+                            else -> States.HarVariant.RetroADAS
+                        }
+                    updateHarVariant(nextVariant)
+                }
+                KeyEvent.KEYCODE_X -> updateHarVariant(States.HarVariant.Maps)
             }
-            KeyEvent.KEYCODE_H -> {
-                disableHearbeatsForTesting = false
-                Log.d(TAG, "Enabling heartbeats")
-            }
-            KeyEvent.KEYCODE_V -> {
-                val nextVariant =
-                    when (harVariantMutableState.value) {
-                        States.HarVariant.Retro -> States.HarVariant.Modern
-                        else -> States.HarVariant.Retro
-                    }
-                updateHarVariant(nextVariant)
-            }
-            KeyEvent.KEYCODE_W -> {
-                val nextVariant =
-                    when (harVariantMutableState.value) {
-                        States.HarVariant.Compact -> States.HarVariant.Thin
-                        else -> States.HarVariant.Compact
-                    }
-                updateHarVariant(nextVariant)
-            }
-            KeyEvent.KEYCODE_Y -> {
-                val nextVariant =
-                    when (harVariantMutableState.value) {
-                        States.HarVariant.RetroADAS -> States.HarVariant.ModernADAS
-                        else -> States.HarVariant.RetroADAS
-                    }
-                updateHarVariant(nextVariant)
-            }
-            KeyEvent.KEYCODE_X -> updateHarVariant(States.HarVariant.Maps)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error handling debug key event", e)
+            val errorIntent = Intent("com.android.car.driverui.SIMULATE_KEY_ERROR")
+            errorIntent.putExtra("errorMessage", e.message ?: "Unknown error")
+            sendBroadcast(errorIntent)
         }
     }
 

@@ -17,7 +17,11 @@
 package com.android.car.driverui.test
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import android.view.KeyEvent
 import android.widget.Button
@@ -25,8 +29,29 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 
 class DriverUIDebugActivity : Activity() {
+
+    private val errorReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val errorMessage = intent.getStringExtra("errorMessage") ?: "Unknown error"
+                AlertDialog.Builder(this@DriverUIDebugActivity)
+                    .setTitle("Error processing key event")
+                    .setMessage(errorMessage)
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        registerReceiverForAllUsers(
+            errorReceiver,
+            IntentFilter("com.android.car.driverui.SIMULATE_KEY_ERROR"),
+            null,
+            null,
+            Context.RECEIVER_EXPORTED,
+        )
 
         val scrollView = ScrollView(this)
         val layout =
@@ -37,7 +62,7 @@ class DriverUIDebugActivity : Activity() {
 
         val buttons =
             listOf(
-                "Change to Maps variant" to KeyEvent.KEYCODE_X,
+                "Change to Maps variant (X)" to KeyEvent.KEYCODE_X,
                 "Change Theme to MaterialTheme (1)" to KeyEvent.KEYCODE_1,
                 "Change Theme to CustomTheme (2)" to KeyEvent.KEYCODE_2,
                 "Change Theme to LocalMaterialTheme (3)" to KeyEvent.KEYCODE_3,
@@ -47,6 +72,7 @@ class DriverUIDebugActivity : Activity() {
                 "Enable Heartbeats (H)" to KeyEvent.KEYCODE_H,
                 "Toggle Retro/Modern (V)" to KeyEvent.KEYCODE_V,
                 "Toggle Compact/Thin (W)" to KeyEvent.KEYCODE_W,
+                "Toggle RetroADAS/ModernADAS (Y)" to KeyEvent.KEYCODE_Y,
             )
 
         for ((label, keyCode) in buttons) {
@@ -55,9 +81,17 @@ class DriverUIDebugActivity : Activity() {
                     text = label
                     textSize = 20f
                     setOnClickListener {
-                        val intent = Intent("com.android.car.driverui.SIMULATE_KEY")
-                        intent.putExtra("keyCode", keyCode)
-                        sendBroadcast(intent)
+                        try {
+                            val intent = Intent("com.android.car.driverui.SIMULATE_KEY")
+                            intent.putExtra("keyCode", keyCode)
+                            sendBroadcast(intent)
+                        } catch (e: Exception) {
+                            AlertDialog.Builder(this@DriverUIDebugActivity)
+                                .setTitle("Error sending broadcast")
+                                .setMessage(e.message ?: "Unknown error occurred")
+                                .setPositiveButton("OK", null)
+                                .show()
+                        }
                     }
                 }
             layout.addView(button)
@@ -65,5 +99,10 @@ class DriverUIDebugActivity : Activity() {
 
         scrollView.addView(layout)
         setContentView(scrollView)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        unregisterReceiver(errorReceiver)
     }
 }
