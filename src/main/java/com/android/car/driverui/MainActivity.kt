@@ -272,14 +272,17 @@ class MainActivity : ComponentActivity() {
                             }
                             lifecycleScope.launch(Dispatchers.IO) {
                                 Log.i(TAG, "Switched to doc $docId")
-                                sendDocumentSwitched(docId.id)
+                                sendDocumentSwitched("cluster_main")
                             }
                         },
                         newDocDataCallback = { docId, content ->
                             content?.let {
                                 Log.i(TAG, "$docId updated. size: ${content.size}")
                                 lifecycleScope.launch(Dispatchers.IO) {
-                                    sendDocumentUpdated(docId.id, ByteString.copyFrom(content))
+                                    sendDocumentUpdated(
+                                        "cluster_main",
+                                        ByteString.copyFrom(content),
+                                    )
                                 }
                             }
                         },
