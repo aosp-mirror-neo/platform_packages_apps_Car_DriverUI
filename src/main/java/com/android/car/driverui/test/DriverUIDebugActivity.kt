@@ -27,6 +27,8 @@ import android.view.KeyEvent
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class DriverUIDebugActivity : Activity() {
 
@@ -60,9 +62,19 @@ class DriverUIDebugActivity : Activity() {
                 setPadding(32, 32, 32, 32)
             }
 
+        ViewCompat.setOnApplyWindowInsetsListener(scrollView) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(
+                v.paddingLeft,
+                systemBars.top,
+                v.paddingRight,
+                v.paddingBottom
+            )
+            insets
+        }
+
         val buttons =
             listOf(
-                "Change to Maps variant (X)" to KeyEvent.KEYCODE_X,
                 "Change Theme to MaterialTheme (1)" to KeyEvent.KEYCODE_1,
                 "Change Theme to CustomTheme (2)" to KeyEvent.KEYCODE_2,
                 "Change Theme to LocalMaterialTheme (3)" to KeyEvent.KEYCODE_3,
@@ -73,6 +85,7 @@ class DriverUIDebugActivity : Activity() {
                 "Toggle Retro/Modern (V)" to KeyEvent.KEYCODE_V,
                 "Toggle Compact/Thin (W)" to KeyEvent.KEYCODE_W,
                 "Toggle RetroADAS/ModernADAS (Y)" to KeyEvent.KEYCODE_Y,
+                "Change to Maps variant (X)" to KeyEvent.KEYCODE_X,
             )
 
         for ((label, keyCode) in buttons) {
