@@ -220,6 +220,8 @@ class Cluster(
         // The generated HarryMainDisplayIvi method is not invoked.
         @DesignComponent(node = "#HAR-stage-display-ivi") fun HarryMainDisplayIvi()
 
+        @DesignComponent(node = "#Welcome-ui") fun HarryWelcomeUi()
+
         @DesignComponent(node = "#android-stage")
         fun AndroidMain(
             // The current view mode
