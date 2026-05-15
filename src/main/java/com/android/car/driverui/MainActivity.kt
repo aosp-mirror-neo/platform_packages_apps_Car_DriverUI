@@ -366,10 +366,13 @@ class MainActivity : ComponentActivity() {
         // Animation delay in milliseconds
         val animationDelay = 0
 
-        // Using System configuration to observe and use system light and dark mode info.
-        mode.value =
-            if (localConfigs.isNightModeActive) States.VariableMode.Dark
-            else States.VariableMode.Light
+        if (harVariant.value == States.HarVariant.Maps) {
+            mode.value = States.VariableMode.Dark
+        } else {
+            mode.value =
+                if (localConfigs.isNightModeActive) States.VariableMode.Dark
+                else States.VariableMode.Light
+        }
 
         val themeModeMap =
             remember(theme.value.themeName, mode.value.name) {
