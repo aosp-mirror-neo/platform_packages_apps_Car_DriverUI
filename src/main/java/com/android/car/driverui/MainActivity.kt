@@ -257,7 +257,7 @@ class MainActivity : ComponentActivity() {
                 clusterCallDataViewModel =
                     clusterCallDataViewModelFactoryForTesting?.invoke(this)
                         ?: ViewModelProvider(this)[ClusterCallDataViewModel::class.java]
-
+                heartbeatLiveData = HeartbeatLiveData(HEARTBEAT_INTERVAL_MILLIS)
                 val designComposeCallbacks =
                     DesignComposeCallbacks(
                         docReadyCallback = { docId ->
@@ -333,7 +333,6 @@ class MainActivity : ComponentActivity() {
                         }
                 Log.d(TAG, "Harry client is: $harryClient")
                 DriverUIApplication.harryClient = harryClient
-                heartbeatLiveData = HeartbeatLiveData(HEARTBEAT_INTERVAL_MILLIS)
             } catch (e: Throwable) {
                 Log.e(TAG, "Error initializing DriverUI", e)
             }
@@ -442,7 +441,7 @@ class MainActivity : ComponentActivity() {
                 width = contentWidth.value,
                 height = contentHeight.value,
                 dpi = screenDpi,
-                displayId = 1,
+                displayId = CLUSTER_DISPLAY_ID,
             )
         }
     }
@@ -874,6 +873,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val TAG = "MainActivity"
         const val HEARTBEAT_INTERVAL_MILLIS = 1000L
+        const val CLUSTER_DISPLAY_ID = 1
 
         var instance: MainActivity? = null
 

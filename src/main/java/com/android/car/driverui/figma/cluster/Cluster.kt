@@ -220,7 +220,15 @@ class Cluster(
         // The generated HarryMainDisplayIvi method is not invoked.
         @DesignComponent(node = "#HAR-stage-display-ivi") fun HarryMainDisplayIvi()
 
-        @DesignComponent(node = "#Welcome-ui") fun HarryWelcomeUi()
+        @DesignComponent(node = "#Welcome-ui")
+        fun HarryWelcomeUi(@DesignVariant(property = "#debug") debug: States.OverlayState)
+
+        // This dummy declaration is not called by Kotlin code but is REQUIRED to force the
+        // DesignCompose
+        // compiler plugin to package the #Debug-panel-ui component set into cluster_main.dcf (which
+        // is
+        // subsequently loaded and dynamically rendered by the Rust HAR/Harry backend).
+        @DesignComponent(node = "#Debug-panel-ui") fun DummyDebugPanelUi()
 
         @DesignComponent(node = "#android-stage")
         fun AndroidMain(
