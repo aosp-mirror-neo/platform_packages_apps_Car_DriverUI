@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,6 +106,7 @@ class MainActivity : ComponentActivity() {
     private var currentProxyServerUserId: Int = -1
     private var userLifeCycleEvent = USER_LIFECYCLE_EVENT_TYPE_STARTING
     private val userReceiver: UserReceiver = UserReceiver()
+    private val harVariantReceiver = HarVariantReceiver()
     private var navigationState: MutableState<NavigationStateProto?> = mutableStateOf(null)
     private var encodeDataInPixels = false
 
@@ -122,6 +124,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var appCardServiceManager: AppCardServiceManager
 
     private val themeMutableState = mutableStateOf<States.Theme>(States.Theme.MaterialTheme)
+    private val modeMutableState = mutableStateOf<States.VariableMode>(States.VariableMode.Dark)
 
     // For testing only: This is used to switch HAR UI Variants with KeyEvents.
     private val harVariantMutableState = mutableStateOf<States.HarVariant>(States.HarVariant.Retro)
@@ -159,6 +162,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        instance = this
         Log.d("testx", "started")
         // Verify LiveSync classes are available
         try {
@@ -183,10 +187,10 @@ class MainActivity : ComponentActivity() {
         ) { car: Car, ready: Boolean ->
             if (!ready) return@createCar
             try {
-                clusterHomeManager = car.getCarManager(ClusterHomeManager::class.java)
-                userManager = car.getCarManager(CarUserManager::class.java)
-                carInputManager = car.getCarManager(CarInputManager::class.java)
-                appFocusManager = car.getCarManager(CarAppFocusManager::class.java)
+                clusterHomeManager = car.getCarManager(ClusterHomeManager::class.java)!!
+                userManager = car.getCarManager(CarUserManager::class.java)!!
+                carInputManager = car.getCarManager(CarInputManager::class.java)!!
+                appFocusManager = car.getCarManager(CarAppFocusManager::class.java)!!
                 inputManager = applicationContext.getSystemService(InputManager::class.java)
                 val designDocId = DesignDocId(application.getString(R.string.figma_doc))
                 appCardViewModel = ViewModelProvider(this)[AppCardViewModel::class.java]
@@ -221,6 +225,8 @@ class MainActivity : ComponentActivity() {
                 )
 
                 userReceiver.register(this)
+                simulateKeyReceiver.register(this)
+                harVariantReceiver.register(this)
 
                 Log.i(TAG, "UserHandle.CURRENT = ${UserHandle.CURRENT}")
                 Log.i(TAG, "UserHandle.getCurrentUser = ${UserHandle.of(currentUser)}")
@@ -251,11 +257,11 @@ class MainActivity : ComponentActivity() {
                 clusterCallDataViewModel =
                     clusterCallDataViewModelFactoryForTesting?.invoke(this)
                         ?: ViewModelProvider(this)[ClusterCallDataViewModel::class.java]
-
+                heartbeatLiveData = HeartbeatLiveData(HEARTBEAT_INTERVAL_MILLIS)
                 val designComposeCallbacks =
                     DesignComposeCallbacks(
                         docReadyCallback = { docId ->
-                            Log.i(TAG, "MainClusterActivity Ready!")
+                            Log.i(TAG, "DriverUI MainActivity Ready!")
                             heartbeatLiveData?.observe(this) {
                                 lifecycleScope.launch(Dispatchers.IO) {
                                     sendHeartbeat()
@@ -266,14 +272,17 @@ class MainActivity : ComponentActivity() {
                             }
                             lifecycleScope.launch(Dispatchers.IO) {
                                 Log.i(TAG, "Switched to doc $docId")
-                                sendDocumentSwitched(docId.id)
+                                sendDocumentSwitched("cluster_main.dcf")
                             }
                         },
                         newDocDataCallback = { docId, content ->
                             content?.let {
                                 Log.i(TAG, "$docId updated. size: ${content.size}")
                                 lifecycleScope.launch(Dispatchers.IO) {
-                                    sendDocumentUpdated(docId.id, ByteString.copyFrom(content))
+                                    sendDocumentUpdated(
+                                        "cluster_main.dcf",
+                                        ByteString.copyFrom(content),
+                                    )
                                 }
                             }
                         },
@@ -291,6 +300,7 @@ class MainActivity : ComponentActivity() {
                         createContextAsUser(UserHandle.CURRENT, 0),
                         appCardPresenter,
                         encodeDataInPixels,
+                        harVariantMutableState,
                     )
 
                 DesignSettings.disableToasts()
@@ -322,8 +332,8 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                 Log.d(TAG, "Harry client is: $harryClient")
-                heartbeatLiveData = HeartbeatLiveData(HEARTBEAT_INTERVAL_MILLIS)
-            } catch (e: Exception) {
+                DriverUIApplication.harryClient = harryClient
+            } catch (e: Throwable) {
                 Log.e(TAG, "Error initializing DriverUI", e)
             }
         }
@@ -342,7 +352,7 @@ class MainActivity : ComponentActivity() {
         // The variable theme (collection) override to use from Figma
         val theme = remember { themeMutableState }
         // The Light/Dark mode overridecd
-        val mode = remember { mutableStateOf(States.VariableMode.Dark) }
+        val mode = remember { modeMutableState }
         // Currently selected locale.
         val locale =
             remember(ConfigurationCompat.getLocales(localConfigs)) {
@@ -351,14 +361,17 @@ class MainActivity : ComponentActivity() {
 
         val animationEasingCurve = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
         // Animation duration in milliseconds
-        val animationDuration = 500
+        val animationDuration = 400
         // Animation delay in milliseconds
-        val animationDelay = 100
+        val animationDelay = 0
 
-        // Using System configuration to observe and use system light and dark mode info.
-        mode.value =
-            if (localConfigs.isNightModeActive) States.VariableMode.Dark
-            else States.VariableMode.Light
+        if (harVariant.value == States.HarVariant.Maps) {
+            mode.value = States.VariableMode.Dark
+        } else {
+            mode.value =
+                if (localConfigs.isNightModeActive) States.VariableMode.Dark
+                else States.VariableMode.Light
+        }
 
         val themeModeMap =
             remember(theme.value.themeName, mode.value.name) {
@@ -368,14 +381,28 @@ class MainActivity : ComponentActivity() {
         CompositionLocalProvider(
             LocalDesignDocSettings provides
                 DesignDocSettings(
-                    customVariantTransition = {
-                        SmartAnimateTransition(
-                            tween(
-                                durationMillis = animationDuration,
-                                easing = animationEasingCurve,
-                            ),
-                            delayMillis = animationDelay,
-                        )
+                    customVariantTransition = { context ->
+                        if (
+                            context.hasVariantProperty("#overlay") ||
+                                context.hasVariantProperty("#maps-large")
+                        ) {
+                            SmartAnimateTransition(
+                                tween(
+                                    // Disabling Animation for overlay and maps
+                                    durationMillis = 0,
+                                    easing = animationEasingCurve,
+                                ),
+                                delayMillis = 0,
+                            )
+                        } else {
+                            SmartAnimateTransition(
+                                tween(
+                                    durationMillis = animationDuration,
+                                    easing = animationEasingCurve,
+                                ),
+                                delayMillis = animationDelay,
+                            )
+                        }
                     }
                 )
         ) {
@@ -414,7 +441,7 @@ class MainActivity : ComponentActivity() {
                 width = contentWidth.value,
                 height = contentHeight.value,
                 dpi = screenDpi,
-                displayId = 1,
+                displayId = CLUSTER_DISPLAY_ID,
             )
         }
     }
@@ -509,12 +536,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (instance == this) {
+            instance = null
+        }
         if (::appCardServiceManager.isInitialized) {
             appCardServiceManager.unregisterAppCardOrderListener()
             appCardServiceManager.unbind()
         }
         doc?.onDestroy()
         userReceiver.unregister(this)
+        simulateKeyReceiver.unregister(this)
+        harVariantReceiver.unregister(this)
         clusterHomeManager.unregisterClusterNavigationStateListener(mClusterNavigationStateListener)
         userManager.removeListener(mUserLifecycleListener)
         // mAppFocusManager?.removeFocusListener(mAppFocusChangedListener)
@@ -540,6 +572,61 @@ class MainActivity : ComponentActivity() {
         if (::clusterCallDataViewModel.isInitialized) {
             clusterCallDataViewModel.callData.observe(this) { callData ->
                 doc?.setPhoneData(callData)
+            }
+        }
+    }
+
+    private inner class SimulateKeyReceiver : BroadcastReceiver() {
+        fun register(context: Context) {
+            context.registerReceiverForAllUsers(
+                this,
+                IntentFilter("com.android.car.driverui.SIMULATE_KEY"),
+                null,
+                null,
+                Context.RECEIVER_EXPORTED,
+            )
+        }
+
+        fun unregister(context: Context) {
+            context.unregisterReceiver(this)
+        }
+
+        override fun onReceive(context: Context, intent: Intent) {
+            val keyCode = intent.getIntExtra("keyCode", -1)
+            if (keyCode != -1) {
+                handleDebugKeyEvent(keyCode)
+            }
+        }
+    }
+
+    private val simulateKeyReceiver = SimulateKeyReceiver()
+
+    private inner class HarVariantReceiver : BroadcastReceiver() {
+        fun register(context: Context) {
+            val intentFilter = IntentFilter("com.android.car.driverui.SET_VARIANT")
+            context.registerReceiverForAllUsers(
+                this,
+                intentFilter,
+                null,
+                null,
+                Context.RECEIVER_EXPORTED,
+            )
+        }
+
+        fun unregister(context: Context) {
+            context.unregisterReceiver(this)
+        }
+
+        override fun onReceive(context: Context, intent: Intent) {
+            val variant = intent.getStringExtra("variant")
+            when (variant) {
+                "Retro" -> updateHarVariant(States.HarVariant.Retro)
+                "Modern" -> updateHarVariant(States.HarVariant.Modern)
+                "Maps" -> updateHarVariant(States.HarVariant.Maps)
+                "Compact" -> updateHarVariant(States.HarVariant.Compact)
+                "Thin" -> updateHarVariant(States.HarVariant.Thin)
+                "ModernADAS" -> updateHarVariant(States.HarVariant.ModernADAS)
+                "RetroADAS" -> updateHarVariant(States.HarVariant.RetroADAS)
             }
         }
     }
@@ -701,58 +788,74 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun onKeyEvent(keyEvent: KeyEvent) {
+        if (keyEvent.action != KeyEvent.ACTION_DOWN) return
         Log.d(TAG, "onKeyEvent: $keyEvent")
-        // Test these changes with following adb command.
-        // adb -s shell cmd car_service inject-key -d 1 KEY_CODE
-        if (keyEvent.action == KeyEvent.ACTION_DOWN) {
-            when (keyEvent.keyCode) {
-                KeyEvent.KEYCODE_1 -> {
-                    // Switch theme to Remote Material theme
-                    themeMutableState.value = States.Theme.MaterialTheme
-                }
-                KeyEvent.KEYCODE_2 -> {
-                    // Switch theme to Remote Custom theme
-                    themeMutableState.value = States.Theme.CustomTheme
-                }
-                KeyEvent.KEYCODE_3 -> {
-                    // Switch theme to Local Material theme
-                    themeMutableState.value = States.Theme.LocalMaterialTheme
-                }
-                KeyEvent.KEYCODE_4 -> {
-                    // Switch theme Local Custom theme
-                    themeMutableState.value = States.Theme.LocalCustomTheme
-                }
-                KeyEvent.KEYCODE_5 -> {
-                    // Switch between Local Material You(IVI theme).
-                    themeMutableState.value = States.Theme.MaterialYou
-                }
+
+        when (keyEvent.keyCode) {
+            KeyEvent.KEYCODE_MENU -> {
+                keyEvent.source = keyEvent.source or InputDevice.SOURCE_CLASS_POINTER
+                inputMethodManager?.dispatchKeyEventFromInputMethod(currentFocus, keyEvent)
+            }
+            else -> {
+                handleDebugKeyEvent(keyEvent.keyCode)
+            }
+        }
+    }
+
+    private fun handleDebugKeyEvent(keyCode: Int) {
+        try {
+            // Test these changes with following adb command.
+            // adb -s shell cmd car_service inject-key -d 1 KEY_CODE
+            when (keyCode) {
+                KeyEvent.KEYCODE_1 -> themeMutableState.value = States.Theme.MaterialTheme
+                KeyEvent.KEYCODE_2 -> themeMutableState.value = States.Theme.CustomTheme
+                KeyEvent.KEYCODE_3 -> themeMutableState.value = States.Theme.LocalMaterialTheme
+                KeyEvent.KEYCODE_4 -> themeMutableState.value = States.Theme.LocalCustomTheme
+                KeyEvent.KEYCODE_5 -> themeMutableState.value = States.Theme.MaterialYou
                 KeyEvent.KEYCODE_N -> {
-                    // Disable hearbeats.  This is used for testing purposes only and should
-                    // not be used in production code.
-                    // N for no heartbeats.
                     disableHearbeatsForTesting = true
                     Log.d(TAG, "Disabling heartbeats")
                 }
                 KeyEvent.KEYCODE_H -> {
-                    // Enable hearbeats.  This is used for testing purposes only and should
-                    // not be used in production code.
-                    // H for heartbeats
                     disableHearbeatsForTesting = false
                     Log.d(TAG, "Enabling heartbeats")
                 }
                 KeyEvent.KEYCODE_V -> {
-                    if (harVariantMutableState.value == States.HarVariant.Retro) {
-                        harVariantMutableState.value = States.HarVariant.Modern
-                    } else {
-                        harVariantMutableState.value = States.HarVariant.Retro
-                    }
+                    val nextVariant =
+                        when (harVariantMutableState.value) {
+                            States.HarVariant.Retro -> States.HarVariant.Modern
+                            else -> States.HarVariant.Retro
+                        }
+                    updateHarVariant(nextVariant)
                 }
-                KeyEvent.KEYCODE_MENU -> {
-                    keyEvent.source = keyEvent.source or InputDevice.SOURCE_CLASS_POINTER
-                    inputMethodManager?.dispatchKeyEventFromInputMethod(currentFocus, keyEvent)
+                KeyEvent.KEYCODE_W -> {
+                    val nextVariant =
+                        when (harVariantMutableState.value) {
+                            States.HarVariant.Compact -> States.HarVariant.Thin
+                            else -> States.HarVariant.Compact
+                        }
+                    updateHarVariant(nextVariant)
                 }
+                KeyEvent.KEYCODE_Y -> {
+                    val nextVariant =
+                        when (harVariantMutableState.value) {
+                            States.HarVariant.RetroADAS -> States.HarVariant.ModernADAS
+                            else -> States.HarVariant.RetroADAS
+                        }
+                    updateHarVariant(nextVariant)
+                }
+                KeyEvent.KEYCODE_X -> updateHarVariant(States.HarVariant.Maps)
             }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error handling debug key event", e)
+            val errorIntent = Intent("com.android.car.driverui.SIMULATE_KEY_ERROR")
+            errorIntent.putExtra("errorMessage", e.message ?: "Unknown error")
+            sendBroadcast(errorIntent)
         }
+    }
+
+    private fun updateHarVariant(variant: States.HarVariant) {
+        harVariantMutableState.value = variant
     }
 
     private fun getTlsChannelCredentials(): ChannelCredentials? {
@@ -768,8 +871,11 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        const val TAG = "MainClusterActivity"
+        const val TAG = "MainActivity"
         const val HEARTBEAT_INTERVAL_MILLIS = 1000L
+        const val CLUSTER_DISPLAY_ID = 1
+
+        var instance: MainActivity? = null
 
         private var carConnectorForTesting: CarConnector? = null
 
@@ -864,6 +970,7 @@ class MainActivity : ComponentActivity() {
                 context: Context,
                 appCardPresenter: AppCardPresenter,
                 encodeDataInPixels: Boolean,
+                harVariant: State<States.HarVariant>,
             ) -> Cluster)? =
             null
 
@@ -881,6 +988,7 @@ class MainActivity : ComponentActivity() {
                     context: Context,
                     appCardPresenter: AppCardPresenter,
                     encodeDataInPixels: Boolean,
+                    harVariant: State<States.HarVariant>,
                 ) -> Cluster)?
         ) {
             clusterFactoryForTesting = factory
@@ -901,6 +1009,7 @@ class MainActivity : ComponentActivity() {
         context: Context,
         appCardPresenter: AppCardPresenter,
         encodeDataInPixels: Boolean,
+        harVariant: State<States.HarVariant>,
     ): Cluster {
         return clusterFactoryForTesting?.invoke(
             application,
@@ -913,6 +1022,7 @@ class MainActivity : ComponentActivity() {
             context,
             appCardPresenter,
             encodeDataInPixels,
+            harVariant,
         )
             ?: Cluster(
                 application,
@@ -925,6 +1035,30 @@ class MainActivity : ComponentActivity() {
                 context,
                 appCardPresenter,
                 encodeDataInPixels,
+                harVariant,
             )
+    }
+
+    fun setClusterMode(modeName: String) {
+        try {
+            modeMutableState.value = States.VariableMode.valueOf(modeName)
+            Log.d(TAG, "Updated mode to $modeName")
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Unknown mode: $modeName")
+        }
+    }
+
+    fun setClusterTheme(themeName: String) {
+        try {
+            themeMutableState.value = States.Theme.valueOf(themeName)
+            Log.d(TAG, "Updated theme to $themeName")
+        } catch (e: IllegalArgumentException) {
+            try {
+                harVariantMutableState.value = States.HarVariant.valueOf(themeName)
+                Log.d(TAG, "Updated harVariant to $themeName")
+            } catch (e2: IllegalArgumentException) {
+                Log.e(TAG, "Unknown theme/variant: $themeName")
+            }
+        }
     }
 }

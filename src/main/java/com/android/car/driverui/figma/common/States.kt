@@ -127,10 +127,16 @@ class States {
 
     enum class ComponentType {
         Navigation,
+        NavigationSmall,
+        NavigationThin,
         Call,
         InCall,
+        CallThin,
+        InCallThin,
         Media,
         NoMedia,
+        MediaThin,
+        NoMediaThin,
         Bootup,
         Alert,
         Gauge,
@@ -143,6 +149,22 @@ class States {
     enum class HarVariant {
         Retro,
         Modern,
+        Maps,
+        Compact,
+        Thin,
+        ModernADAS,
+        RetroADAS,
+    }
+
+    enum class OverlayState {
+        On,
+        Off,
+    }
+
+    enum class MapsLargeState {
+        Small,
+        Large,
+        None,
     }
 
     enum class Theme(val themeName: String) {

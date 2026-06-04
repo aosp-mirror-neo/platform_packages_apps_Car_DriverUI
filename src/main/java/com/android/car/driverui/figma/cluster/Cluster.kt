@@ -65,7 +65,9 @@ import com.android.car.driverui.appcard.ImageAppCardContainerState
 import com.android.car.driverui.figma.common.States
 import com.android.car.driverui.figma.common.States.ComponentType
 import com.android.car.driverui.figma.common.States.HeartbeatState
+import com.android.car.driverui.figma.common.States.MapsLargeState
 import com.android.car.driverui.figma.common.States.MediaPlayerState
+import com.android.car.driverui.figma.common.States.OverlayState
 import com.android.car.driverui.figma.common.States.Panel1
 import com.android.car.driverui.figma.common.States.Panel2
 import com.android.car.driverui.figma.common.States.Panel3
@@ -109,8 +111,10 @@ class Cluster(
     private val appContext: Context,
     private val appCardPresenter: AppCardPresenter,
     private val encodeDataInPixels: Boolean,
+    private val harVariant: State<States.HarVariant>,
 ) {
     private var maps: VirtualDisplay? = null
+    private var mapsLarge: VirtualDisplay? = null
     val mediaDataMutableState: MutableState<MediaData?> = mutableStateOf(null)
     val phoneDataMutableState: MutableState<CallData?> = mutableStateOf(null)
     private lateinit var currentStateFun: ((States.DistantDisplayState) -> Unit)
@@ -131,6 +135,7 @@ class Cluster(
 
     init {
         maps = VirtualDisplay()
+        mapsLarge = VirtualDisplay()
         loadDistantDisplayView = isDisplayManagerPresent()
     }
 
@@ -210,6 +215,21 @@ class Cluster(
         // The generated HarryMain method is not invoked.
         @DesignComponent(node = "#HAR-stage") fun HarryMain()
 
+        // Node to just fetch the #Harry-display-ivi frame and pass to Harry over the communications
+        // channel.
+        // The generated HarryMainDisplayIvi method is not invoked.
+        @DesignComponent(node = "#HAR-stage-display-ivi") fun HarryMainDisplayIvi()
+
+        @DesignComponent(node = "#Welcome-ui")
+        fun HarryWelcomeUi(@DesignVariant(property = "#debug") debug: States.OverlayState)
+
+        // This dummy declaration is not called by Kotlin code but is REQUIRED to force the
+        // DesignCompose
+        // compiler plugin to package the #Debug-panel-ui component set into cluster_main.dcf (which
+        // is
+        // subsequently loaded and dynamically rendered by the Rust HAR/Harry backend).
+        @DesignComponent(node = "#Debug-panel-ui") fun DummyDebugPanelUi()
+
         @DesignComponent(node = "#android-stage")
         fun AndroidMain(
             // The current view mode
@@ -241,6 +261,8 @@ class Cluster(
 
             // heartbeat
             @DesignVariant(property = "#heartbeat") heartbeatState: HeartbeatState,
+            // Overlay
+            @DesignVariant(property = "#overlay") overlay: OverlayState,
 
             // Media details
             @DesignVariant(property = "#media") mediaPlayerState: MediaPlayerState,
@@ -269,10 +291,12 @@ class Cluster(
             @Design(node = "#date-time/time") time: String,
             @Design(node = "#date-time/time-ampm") ampm: String,
             @Design(node = "#ambient/time") ambientTime: String,
-
             // Maps
             @Design(node = "#driving/map-view")
             maps: @Composable (ComponentReplacementContext) -> Unit,
+            @Design(node = "#driving/map-view-large")
+            mapsLarge: @Composable (ComponentReplacementContext) -> Unit,
+            @DesignVariant(property = "#maps-large") mapsLargeState: MapsLargeState,
         )
 
         @DesignComponent(node = "#app-cards")
@@ -292,6 +316,7 @@ class Cluster(
 
     fun onDestroy() {
         maps?.onDestroy()
+        mapsLarge?.onDestroy()
     }
 
     fun setMediaData(data: MediaData?) {
@@ -326,6 +351,7 @@ class Cluster(
         panel2State.value = Panel2.media
         panel3State.value = Panel3.none
         panel2ComponentState.value = ComponentType.NoMedia
+        panel3ComponentState.value = ComponentType.None
         mediaPlayerState.value = MediaPlayerState.nomedia
     }
 
@@ -335,14 +361,28 @@ class Cluster(
 
     @Composable
     fun MainFrame() {
-        Log.i(TAG, "MainFrame")
-
+        val currentHarVariant = harVariant.value
         val vehicleState = clusterViewModel.vehicleState()
+        val navEnabled = vehicleState.navigationStateEnabled.value
+        val mapsLargeState =
+            when {
+                navEnabled && currentHarVariant == States.HarVariant.Maps -> MapsLargeState.Large
+                else -> MapsLargeState.None
+            }
+        val overlayState =
+            if (mapsLargeState == MapsLargeState.Large) OverlayState.On else OverlayState.Off
+        Log.i(
+            TAG,
+            "MainFrame, HarVariant: $currentHarVariant, NavEnabled: $navEnabled, OverlayState: $overlayState, MapsLargeState: $mapsLargeState",
+        )
+        Log.i(
+            TAG,
+            "MainFrame, panel1: ${panel1ComponentState.value}, panel2: ${panel2ComponentState.value}, panel3: ${panel3ComponentState.value}",
+        )
+
         val dateTimeState = dateTimeViewModel.dateTime.observeAsState(LocalDateTime.now())
         val gearSelection = vehicleState.gearSelection.value
         Log.i(TAG, "Gear selection: $gearSelection")
-
-        val navEnabled = vehicleState.navigationStateEnabled.value
 
         val rangeUnits = vehicleState.distanceUnit.getDistanceDisplayUnitString()
         val rangeRemaining =
@@ -401,25 +441,92 @@ class Cluster(
         // Priority for Panel2 -> Phone, Nav, Media.
         when {
             hasActivePhoneCall -> {
-                if (phoneCallState == PhoneCallState.incall) {
-                    updatePanel2ComponentState(ComponentType.InCall)
-                } else {
-                    updatePanel2ComponentState(ComponentType.Call)
+                val callState =
+                    if (phoneCallState == PhoneCallState.incall) ComponentType.InCall
+                    else ComponentType.Call
+                val callStateThin =
+                    if (phoneCallState == PhoneCallState.incall) ComponentType.InCallThin
+                    else ComponentType.CallThin
+                when (currentHarVariant) {
+                    States.HarVariant.Compact -> {
+                        panel3ComponentState.value = callState
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    States.HarVariant.Thin -> {
+                        panel3ComponentState.value = callStateThin
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    else -> {
+                        updatePanel2ComponentState(callState)
+                        panel3ComponentState.value = ComponentType.None
+                    }
                 }
                 // To support alternate designs
                 updatePanel2State(Panel2.phone)
             }
             navEnabled -> {
-                updatePanel2ComponentState(ComponentType.Navigation)
+                when (currentHarVariant) {
+                    States.HarVariant.Compact -> {
+                        panel3ComponentState.value = ComponentType.Navigation
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    States.HarVariant.Thin -> {
+                        panel3ComponentState.value = ComponentType.NavigationThin
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    else -> {
+                        if (mapsLargeState == MapsLargeState.Large) {
+                            updatePanel2ComponentState(ComponentType.None)
+                        } else {
+                            updatePanel2ComponentState(ComponentType.Navigation)
+                        }
+                        panel3ComponentState.value = ComponentType.None
+                    }
+                }
+
                 // To support alternate designs
                 updatePanel2State(Panel2.nav)
             }
             hasValidMediaData(mediaData) -> {
-                updatePanel2ComponentState(ComponentType.Media)
+                when (currentHarVariant) {
+                    States.HarVariant.Compact -> {
+                        panel3ComponentState.value = ComponentType.Media
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    States.HarVariant.Thin -> {
+                        panel3ComponentState.value = ComponentType.MediaThin
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    else -> {
+                        updatePanel2ComponentState(ComponentType.Media)
+                        panel3ComponentState.value = ComponentType.None
+                    }
+                }
                 // To support alternate designs
                 updatePanel2State(Panel2.media)
             }
-            else -> setupPanelsToDefaultState()
+            else -> {
+                setupPanelsToDefaultState()
+                when (currentHarVariant) {
+                    States.HarVariant.Compact -> {
+                        panel3ComponentState.value = ComponentType.NoMedia
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    States.HarVariant.Thin -> {
+                        panel3ComponentState.value = ComponentType.NoMediaThin
+                        updatePanel2ComponentState(ComponentType.None)
+                    }
+                    else -> {}
+                }
+            }
+        }
+
+        if (
+            currentHarVariant == States.HarVariant.ModernADAS ||
+                currentHarVariant == States.HarVariant.RetroADAS
+        ) {
+            updatePanel2ComponentState(ComponentType.None)
+            panel3ComponentState.value = ComponentType.None
         }
 
         var powerLevel = 0.0F
@@ -515,6 +622,45 @@ class Cluster(
                 )
             }
 
+        val mapsLambda =
+            remember(navEnabled) {
+                @Composable { ctx: ComponentReplacementContext ->
+                    if (navEnabled) {
+                        val navigationActivity: ComponentName? = getNavigationClusterActivity(false)
+                        if (navigationActivity != null) {
+                            maps?.NestedVirtualDisplayView(
+                                modifier = ctx.layoutModifier,
+                                getActivityInfo(LocalContext.current, navigationActivity),
+                                "Cluster Navigation display",
+                                true,
+                                zOrderMediaOverlay = true,
+                            )
+                        } else {
+                            Log.e(TAG, "Cluster activity not set in service. No nav for maps.")
+                        }
+                    }
+                }
+            }
+
+        val mapsLargeLambda =
+            remember(navEnabled) {
+                @Composable { ctx: ComponentReplacementContext ->
+                    if (navEnabled) {
+                        val navigationActivity: ComponentName? = getNavigationClusterActivity(true)
+                        if (navigationActivity != null) {
+                            mapsLarge?.NestedVirtualDisplayView(
+                                modifier = ctx.layoutModifier,
+                                getActivityInfo(LocalContext.current, navigationActivity),
+                                "Cluster Navigation display",
+                                true,
+                            )
+                        } else {
+                            Log.e(TAG, "Cluster activity not set in service. No nav for mapsLarge.")
+                        }
+                    }
+                }
+            }
+
         DesignDocOverride(designDocId) {
             ClusterDoc.AndroidMain(
                 viewMode = ViewMode.normal,
@@ -538,26 +684,9 @@ class Cluster(
                 phoneCallerName = callData?.callerName ?: "",
                 phoneCallerNumber = callData?.phoneNumber ?: "",
                 phoneState = phoneCallState,
-                maps = { ctx ->
-                    if (navEnabled) {
-                        Log.i(TAG, "navigation enabled")
-                        var navigationActivity: ComponentName? = navigationClusterActivity
-                        if (navigationActivity != null) {
-                            Log.i(
-                                TAG,
-                                "Showing NavigationActivity ${navigationActivity.flattenToString()}",
-                            )
-                            maps?.NestedVirtualDisplayView(
-                                modifier = ctx.layoutModifier,
-                                getActivityInfo(LocalContext.current, navigationActivity),
-                                "Cluster Navigation display",
-                                true,
-                            )
-                        } else {
-                            Log.e(TAG, "Cluster activity not set in service. No nav.")
-                        }
-                    }
-                },
+                maps = mapsLambda,
+                mapsLarge = mapsLargeLambda,
+                mapsLargeState = mapsLargeState,
                 phoneCallerImage = { ctx ->
                     AsyncImage(
                         model = callData?.callerAvatarUri ?: "",
@@ -604,6 +733,7 @@ class Cluster(
                 },
                 appCardHolder = appCardPresenter.showAppCards(),
                 heartbeatState = heartbeatState,
+                overlay = overlayState,
                 designComposeCallbacks = designComposeCallbacks,
             )
         }
@@ -672,42 +802,44 @@ class Cluster(
     // Otherwise, we use the activity of the currently focused app
     // No application has focus. We use the default navigation app.
     // This feature requires SDK 35 or above.
-    private val navigationClusterActivity: ComponentName?
-        get() {
-            val focusOwnerPackageNames =
-                appFocusManager.getAppTypeOwner(CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION)
-            return if (focusOwnerPackageNames.isNullOrEmpty()) {
-                // No application has focus.  Cannot determine navigation cluster activity.
+    private fun getNavigationClusterActivity(isFullMap: Boolean): ComponentName? {
+        val focusOwnerPackageNames =
+            appFocusManager.getAppTypeOwner(CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION)
+        return if (focusOwnerPackageNames.isNullOrEmpty()) {
+            // No application has focus.  Cannot determine navigation cluster activity.
+            Log.i(
+                MainActivity.TAG,
+                "getNavigationClusterActivity(): no focus owner.  Activity not available.",
+            )
+            return null
+        } else {
+            val clusterActivity = getComponentFromPackages(focusOwnerPackageNames, isFullMap)
+            if (clusterActivity == null) {
+                // If currently focused app has no cluster activity, we indicate so.
                 Log.i(
                     MainActivity.TAG,
-                    "getNavigationClusterActivity(): no focus owner.  Activity not available.",
+                    "getNavigationClusterActivity(): focus owned by $focusOwnerPackageNames " +
+                        "but it has no cluster activity.  Activity not found.",
                 )
                 return null
-            } else {
-                val clusterActivity = getComponentFromPackages(focusOwnerPackageNames)
-                if (clusterActivity == null) {
-                    // If currently focused app has no cluster activity, we indicate so.
-                    Log.i(
-                        MainActivity.TAG,
-                        "getNavigationClusterActivity(): focus owned by $focusOwnerPackageNames " +
-                            "but it has no cluster activity.  Activity not found.",
-                    )
-                    return null
-                }
-                Log.i(MainActivity.TAG, "clusterActivity: $clusterActivity")
-                // Otherwise, we use the activity of the currently focused app
-                Log.i(
-                    MainActivity.TAG,
-                    "getNavigationClusterActivity(): focus owned and it has a cluster activity " +
-                        "-> using $focusOwnerPackageNames app",
-                )
-                clusterActivity
             }
+            Log.i(MainActivity.TAG, "clusterActivity: $clusterActivity")
+            // Otherwise, we use the activity of the currently focused app
+            Log.i(
+                MainActivity.TAG,
+                "getNavigationClusterActivity(): focus owned and it has a cluster activity " +
+                    "-> using $focusOwnerPackageNames app",
+            )
+            clusterActivity
         }
+    }
 
-    private fun getComponentFromPackages(packageNames: List<String>): ComponentName? {
+    private fun getComponentFromPackages(
+        packageNames: List<String>,
+        isFullMap: Boolean,
+    ): ComponentName? {
         for (packageName in packageNames) {
-            val result = getComponentFromPackage(packageName)
+            val result = getComponentFromPackage(packageName, isFullMap)
             if (result != null) {
                 return result
             }
@@ -715,7 +847,7 @@ class Cluster(
         return null
     }
 
-    private fun getComponentFromPackage(packageName: String): ComponentName? {
+    private fun getComponentFromPackage(packageName: String, isFullMap: Boolean): ComponentName? {
         return if (
             application.packageManager.checkPermission(
                 "android.car.permission.CAR_DISPLAY_IN_CLUSTER",
@@ -732,43 +864,58 @@ class Cluster(
             )
             null
         } else {
-            // Get Turn by turn Activity Intent for current doc.
-            val intent =
-                if (designDocId.id == "CuF1b1eAIukB6YszX6B5OZ") {
-                    getTurnCardNavigationActivityIntent()
-                } else {
-                    getNavigationActivityIntent()
+            val activeMapIntent =
+                Intent(Intent.ACTION_MAIN).apply {
+                    setPackage(packageName)
+                    addCategory("android.car.cluster.NAVIGATION")
                 }
-            val resolveList: List<ResolveInfo> =
+
+            val intent = if (isFullMap) activeMapIntent else getTurnCardNavigationActivityIntent()
+
+            var resolveList: List<ResolveInfo> =
                 application.packageManager.queryIntentActivitiesAsUser(
                     intent,
-                    64,
+                    PackageManager.GET_RESOLVED_FILTER,
                     UserHandle.of(ActivityManager.getCurrentUser()),
                 )
+
+            // Fallback: If it's a turn card request activity isn't found, use the
+            // active map intent
+            if (!isFullMap && (resolveList.isEmpty() || resolveList[0].activityInfo == null)) {
+                Log.i(
+                    MainActivity.TAG,
+                    "TurnCard activity not found, falling back to dynamic cluster activity for package: $packageName",
+                )
+                resolveList =
+                    application.packageManager.queryIntentActivitiesAsUser(
+                        activeMapIntent,
+                        PackageManager.GET_RESOLVED_FILTER,
+                        UserHandle.of(ActivityManager.getCurrentUser()),
+                    )
+            }
+
             if (resolveList.isNotEmpty() && resolveList[0].activityInfo != null) {
                 val info = resolveList[0].activityInfo
                 ComponentName(info.packageName, info.name)
             } else {
-                Log.i(MainActivity.TAG, String.format("Failed to resolve an intent: %s", intent))
+                Log.i(
+                    MainActivity.TAG,
+                    String.format("Failed to resolve an intent for package: %s", packageName),
+                )
                 null
             }
         }
     }
 
-    private fun getNavigationActivityIntent() =
-        Intent()
-            .setComponent(
-                ComponentName("com.google.android.apps.maps", "com.google.android.maps.NAVIGATION")
-            )
-
-    private fun getTurnCardNavigationActivityIntent() =
-        Intent()
-            .setComponent(
-                ComponentName(
-                    "com.google.android.apps.maps",
-                    "com.google.android.maps.TurnCardClusterActivity",
-                )
-            )
+    private fun getTurnCardNavigationActivityIntent(): Intent {
+        val intentString = application.resources.getString(R.string.config_turnCardNavigationIntent)
+        return try {
+            Intent.parseUri(intentString, Intent.URI_INTENT_SCHEME)
+        } catch (e: URISyntaxException) {
+            Log.e(TAG, "Failed to parse turnCardNavigationIntent: $intentString", e)
+            Intent()
+        }
+    }
 
     private fun logIfDebuggable(msg: String) {
         if (Log.isLoggable(TAG, Log.DEBUG)) {
@@ -782,7 +929,6 @@ class Cluster(
     }
 }
 
-@Composable
 private fun getActivityInfo(context: Context, componentName: ComponentName?): ActivityInfo {
     val pm: PackageManager =
         context.packageManager ?: throw ActivityNotFoundException("No navigation activity defined")

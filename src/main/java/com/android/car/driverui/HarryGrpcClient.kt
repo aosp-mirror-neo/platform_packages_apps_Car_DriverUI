@@ -28,6 +28,7 @@ import com.google.displaysafety.harry.HeartbeatRequest
 import com.google.displaysafety.harry.LocaleUpdateRequest
 import com.google.protobuf.ByteString
 import io.grpc.ChannelCredentials
+import io.grpc.ConnectivityState
 import io.grpc.Grpc
 import io.grpc.ManagedChannel
 import io.grpc.ManagedChannelBuilder
@@ -35,24 +36,37 @@ import io.grpc.StatusException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // gRPC based implementation of {@link HarryClient}.
 class HarryGrpcClient(
-    host: String,
-    port: Int,
-    tlsChannelCredentials: ChannelCredentials?,
+    private val host: String,
+    private val port: Int,
+    private val tlsChannelCredentials: ChannelCredentials?,
     private val coroutineScope: CoroutineScope,
 ) : HarryClient {
 
-    private var channel: ManagedChannel
-    private var stub: DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub
+    private var channel: ManagedChannel? = null
+    private var stub: DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub? = null
+
+    private var currentTheme: String = "MaterialTheme"
+    private var currentMode: String = "Dark"
+    private val currentVariants = mutableMapOf<String, String>()
+
+    override fun getCurrentTheme(): String = currentTheme
+
+    override fun getCurrentMode(): String = currentMode
 
     override fun heartbeat() {
+        if (!checkStub()) {
+            Log.e(TAG, "heartbeat: invalid stub")
+            return
+        }
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val response =
-                    stub.heartbeat(
+                    stub!!.heartbeat(
                         HeartbeatRequest.newBuilder()
                             .setUptime(SystemClock.uptimeMillis())
                             .setSource(HeartbeatRequest.Source.SOURCE_INSTRUMENT_CLUSTER)
@@ -63,29 +77,39 @@ class HarryGrpcClient(
                 }
             } catch (e: StatusException) {
                 Log.e(TAG, "heartbeat: error: $e")
+                resetChannel()
             }
         }
     }
 
     override fun documentSwitched(docId: String) {
+        if (!checkStub()) {
+            Log.e(TAG, "documentSwitched: invalid stub")
+            return
+        }
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val response =
-                    stub.documentSwitched(
+                    stub!!.documentSwitched(
                         DocumentSwitchedRequest.newBuilder().setDocumentId(docId).build()
                     )
                 Log.i(TAG, "documentSwitched: response $response")
             } catch (e: StatusException) {
                 Log.e(TAG, "documentSwitched: error: $e")
+                resetChannel()
             }
         }
     }
 
     override fun documentUpdated(docId: String, serializedDocument: ByteString) {
+        if (!checkStub()) {
+            Log.e(TAG, "documentUpdated: invalid stub")
+            return
+        }
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val response =
-                    stub.documentUpdated(
+                    stub!!.documentUpdated(
                         DocumentUpdatedRequest.newBuilder()
                             .setDocumentId(docId)
                             .setSerializedDocument(serializedDocument)
@@ -94,15 +118,22 @@ class HarryGrpcClient(
                 Log.i(TAG, "documentUpdated: response $response")
             } catch (e: StatusException) {
                 Log.e(TAG, "documentUpdated: error: $e")
+                resetChannel()
             }
         }
     }
 
     override fun designTokenUpdate(theme: String, variableMode: String) {
+        currentTheme = theme
+        currentMode = variableMode
+        if (!checkStub()) {
+            Log.e(TAG, "designTokenUpdate: invalid stub")
+            return
+        }
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val response =
-                    stub.designTokenUpdate(
+                    stub!!.designTokenUpdate(
                         DesignTokenUpdateRequest.newBuilder()
                             .setTheme(theme)
                             .setVariableMode(variableMode)
@@ -111,25 +142,36 @@ class HarryGrpcClient(
                 Log.i(TAG, "designTokenUpdate: response $response")
             } catch (e: StatusException) {
                 Log.e(TAG, "designTokenUpdate: error: $e")
+                resetChannel()
             }
         }
     }
 
     override fun localeUpdate(languageTag: String) {
+        if (!checkStub()) {
+            Log.e(TAG, "localeUpdate: invalid stub")
+            return
+        }
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val response =
-                    stub.localeUpdate(
+                    stub!!.localeUpdate(
                         LocaleUpdateRequest.newBuilder().setLanguageTag(languageTag).build()
                     )
                 Log.i(TAG, "localeUpdate: response $response")
             } catch (e: StatusException) {
                 Log.e(TAG, "localeUpdate: error: $e")
+                resetChannel()
             }
         }
     }
 
     override fun variantSwitch(nodeId: String, variantSpec: String) {
+        currentVariants[nodeId] = variantSpec
+        if (!checkStub()) {
+            Log.e(TAG, "variantSwitch: invalid stub")
+            return
+        }
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val response =
@@ -144,11 +186,16 @@ class HarryGrpcClient(
                 }
             } catch (e: StatusException) {
                 Log.e(TAG, "variantSwitch: error: $e")
+                resetChannel()
             }
         }
     }
 
     override fun changeContainerConfiguration(width: Int, height: Int, dpi: Int, displayId: Int) {
+        if (!checkStub()) {
+            Log.e(TAG, "changeContainerConfiguration: invalid stub")
+            return
+        }
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val response =
@@ -165,20 +212,57 @@ class HarryGrpcClient(
                 }
             } catch (e: StatusException) {
                 Log.e(TAG, "changeContainerConfigurations: error: $e")
+                resetChannel()
             }
         }
     }
 
-    init {
-        channel =
-            if (tlsChannelCredentials == null) {
-                ManagedChannelBuilder.forAddress(host, port).usePlaintext().build()
-            } else {
-                Grpc.newChannelBuilderForAddress(host, port, tlsChannelCredentials).build()
-            }
-        stub = DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub(channel)
+    private fun checkStub(): Boolean {
+        return (stub != null)
+    }
 
-        Log.i(TAG, "Created HarryGrpcClient channel")
+    private fun resetChannel() {
+        Log.w(TAG, "Resetting channel and stub for reconnection")
+        val oldChannel = channel
+        channel = null
+        stub = null
+        coroutineScope.launch(Dispatchers.IO) { oldChannel?.shutdownNow() }
+    }
+
+    init {
+        coroutineScope.launch(Dispatchers.IO) {
+            while (true) {
+                if (channel == null) {
+                    try {
+                        channel =
+                            if (tlsChannelCredentials == null) {
+                                ManagedChannelBuilder.forAddress(host, port).usePlaintext().build()
+                            } else {
+                                Grpc.newChannelBuilderForAddress(host, port, tlsChannelCredentials)
+                                    .build()
+                            }
+                        stub = DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub(channel!!)
+                        Log.i(TAG, "Created HarryGrpcClient channel")
+                        designTokenUpdate(currentTheme, currentMode)
+                        currentVariants.forEach { (nodeId, variantSpec) ->
+                            variantSwitch(nodeId, variantSpec)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Exception while creating gRPC channel: $e")
+                    }
+                } else {
+                    val state = channel!!.getState(true)
+                    if (
+                        state == ConnectivityState.TRANSIENT_FAILURE ||
+                            state == ConnectivityState.SHUTDOWN
+                    ) {
+                        Log.w(TAG, "Channel state is $state, resetting channel for reconnection")
+                        resetChannel()
+                    }
+                }
+                delay(RECONNECT_DELAY_MS)
+            }
+        }
 
         // Shutdown the channel after the coroutineScope is cancelled
         coroutineScope.launch {
@@ -186,12 +270,13 @@ class HarryGrpcClient(
                 awaitCancellation()
             } finally {
                 Log.i(TAG, "Shutting down HarryGrpcClient channel")
-                channel.shutdown()
+                channel?.shutdown()
             }
         }
     }
 
     companion object {
         const val TAG = "HarryGrpcClient"
+        const val RECONNECT_DELAY_MS = 2000L
     }
 }

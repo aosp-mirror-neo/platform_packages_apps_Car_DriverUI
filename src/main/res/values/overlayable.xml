@@ -21,6 +21,7 @@
 
       <!-- config -->
       <item type="string" name="figma_doc"/>
+      <item type="string" name="config_turnCardNavigationIntent"/>
       <item type="array" name="initial_app_cards"/>
       <item type="string" name="har_ip"/>
       <item type="integer" name="har_port"/>
