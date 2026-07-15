@@ -109,6 +109,9 @@ class ClusterComposeTest {
                 context,
                 appCardPresenter,
                 false, // encodeDataInPixels
+                androidx.compose.runtime.mutableStateOf(
+                    com.android.car.driverui.figma.common.States.HarVariant.Modern
+                ),
             )
         cluster = org.mockito.Mockito.spy(realCluster)
         // Stub getTemperatureUnit to avoid Context/Resource issues

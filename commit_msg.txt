@@ -1,0 +1,12 @@
+Update all insets in DriverUI
+
+- Fix insets parameters definition in VirtualDisplayView.kt.
+- Pass insets to VirtualDisplayView correctly.
+- Add test for insets setting in VirtualDisplayViewTest.kt.
+- Use InsetTestActivity in Cluster.kt for testing insets.
+- Apply example insets in VirtualDisplay.kt.
+
+Bug: N/A
+Test: ./gradlew :driver-ui:testPlatformGoogleDebugUnitTest
+Flag: EXEMPT test only
+Relnote: N/A

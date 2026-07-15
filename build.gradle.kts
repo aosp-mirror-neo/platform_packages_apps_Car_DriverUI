@@ -63,6 +63,8 @@ android {
         testInstrumentationRunnerArguments +=
             mapOf("clearPackageData" to "true", "coverage" to "true")
         vectorDrawables.useSupportLibrary = true
+
+        ksp { arg("appfunctions:aggregateAppFunctions", "true") }
     }
 
     signingConfigs {
@@ -128,6 +130,10 @@ android {
 dependencies {
     implementation(libs.designcompose)
     ksp(libs.designcompose.codegen)
+
+    implementation("androidx.appfunctions:appfunctions:1.0.0-alpha08")
+    implementation("androidx.appfunctions:appfunctions-service:1.0.0-alpha08")
+    ksp("androidx.appfunctions:appfunctions-compiler:1.0.0-alpha08")
 
     implementation(platform(libs.compose.bom))
     androidTestImplementation(platform(libs.compose.bom))

@@ -100,7 +100,7 @@ class MainActivityTest {
         MainActivity.setClusterCallDataViewModelFactoryForTesting { mockClusterCallDataViewModel }
 
         // Provide mock Cluster factory
-        MainActivity.setClusterFactoryForTesting { _, _, _, _, _, _, _, _, _, _ -> mockCluster }
+        MainActivity.setClusterFactoryForTesting { _, _, _, _, _, _, _, _, _, _, _ -> mockCluster }
 
         // Provide mock HarryClient factory
         MainActivity.setHarryClientFactoryForTesting { _, _ -> mockHarryClient }

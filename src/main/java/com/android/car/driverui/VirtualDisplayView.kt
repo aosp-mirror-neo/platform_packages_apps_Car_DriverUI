@@ -18,6 +18,9 @@ package com.android.car.driverui
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Insets
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.Build
@@ -31,6 +34,9 @@ import android.view.Display
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
 
 /** Custom view that hosts a virtual display. */
 class VirtualDisplayView
@@ -44,6 +50,7 @@ constructor(
     private val mDisplayManager: DisplayManager
     private var mRegisteredDisplayId = Display.INVALID_DISPLAY
     private var mVirtualDisplay: VirtualDisplay? = null
+    private var mInsetsOverlayView: View? = null
     private var displayCallback: VirtualDisplay.Callback =
         object : VirtualDisplay.Callback() {
             override fun onPaused() {
@@ -187,11 +194,72 @@ constructor(
 
     /** Releases the internal resources. */
     fun release() {
+        mInsetsOverlayView?.let { view ->
+            try {
+                view.context.getSystemService(WindowManager::class.java)?.removeView(view)
+            } catch (e: Throwable) {
+                Log.e(TAG, "Failed to remove insets view on release", e)
+            }
+        }
+        mInsetsOverlayView = null
+
         mVirtualDisplay?.let {
             Log.i(TAG, "Releasing display id " + it.display.displayId)
             it.release()
         }
         mVirtualDisplay = null
+    }
+
+    /** Sets insets on the virtual display. */
+    fun setInsets(insets: Rect) {
+        val virtualDisplay = mVirtualDisplay
+        if (virtualDisplay == null) {
+            Log.w(TAG, "Cannot set insets: virtual display is not created yet.")
+            return
+        }
+
+        val displayContext = context.createDisplayContext(virtualDisplay.display)
+        val windowContext =
+            displayContext.createWindowContext(WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY, null)
+
+        val view = View(windowContext)
+        val params =
+            WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT,
+            )
+        params.gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT
+        params.x = 0
+        params.y = 0
+        params.setInsetsParams(
+            listOf(
+                WindowManager.InsetsParams(WindowInsets.Type.systemOverlays())
+                    .setInsetsSize(Insets.of(insets.left, 0, 0, 0)),
+                WindowManager.InsetsParams(WindowInsets.Type.systemOverlays())
+                    .setInsetsSize(Insets.of(0, insets.top, 0, 0)),
+                WindowManager.InsetsParams(WindowInsets.Type.systemOverlays())
+                    .setInsetsSize(Insets.of(0, 0, insets.right, 0)),
+                WindowManager.InsetsParams(WindowInsets.Type.systemOverlays())
+                    .setInsetsSize(Insets.of(0, 0, 0, insets.bottom)),
+            )
+        )
+
+        val wm = windowContext.getSystemService(WindowManager::class.java)
+
+        Handler(Looper.getMainLooper()).post {
+            try {
+                mInsetsOverlayView?.let { wm?.removeView(it) }
+                wm?.addView(view, params)
+                mInsetsOverlayView = view
+            } catch (e: Throwable) {
+                Log.e(TAG, "exception while adding insets view: $mInsetsOverlayView", e)
+            }
+        }
     }
 
     private fun createVirtualDisplay(surface: Surface, width: Int, height: Int): VirtualDisplay {

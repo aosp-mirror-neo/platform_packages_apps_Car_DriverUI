@@ -30,6 +30,7 @@ import com.google.displaysafety.harry.HeartbeatRequest
 import com.google.displaysafety.harry.LocaleUpdateRequest
 import com.google.protobuf.ByteString
 import google.sdv.gateway.client.SdvGatewayClient
+import io.grpc.ConnectivityState
 import io.grpc.ManagedChannel
 import io.grpc.StatusException
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +49,14 @@ class HarrySdvGatewayClient(
 
     private var channel: ManagedChannel? = null
     private var stub: DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub? = null
+
+    private var currentTheme: String = "MaterialTheme"
+    private var currentMode: String = "Dark"
+    private val currentVariants = mutableMapOf<String, String>()
+
+    override fun getCurrentTheme(): String = currentTheme
+
+    override fun getCurrentMode(): String = currentMode
 
     override fun heartbeat() {
         if (!checkStub()) {
@@ -68,6 +77,7 @@ class HarrySdvGatewayClient(
                 }
             } catch (e: StatusException) {
                 Log.e(TAG, "heartbeat: error: $e")
+                resetChannel()
             }
         }
     }
@@ -88,6 +98,7 @@ class HarrySdvGatewayClient(
                 }
             } catch (e: StatusException) {
                 Log.e(TAG, "documentSwitched: error: $e")
+                resetChannel()
             }
         }
     }
@@ -110,6 +121,7 @@ class HarrySdvGatewayClient(
                 }
             } catch (e: StatusException) {
                 Log.e(TAG, "documentUpdated: error: $e")
+                resetChannel()
             }
         }
     }
@@ -161,6 +173,8 @@ class HarrySdvGatewayClient(
     }
 
     override fun designTokenUpdate(theme: String, variableMode: String) {
+        currentTheme = theme
+        currentMode = variableMode
         if (!checkStub()) {
             Log.e(TAG, "designTokenUpdate: invalid stub")
             return
@@ -179,6 +193,7 @@ class HarrySdvGatewayClient(
                 }
             } catch (e: StatusException) {
                 Log.e(TAG, "designTokenUpdate: error: $e")
+                resetChannel()
             }
         }
     }
@@ -199,11 +214,13 @@ class HarrySdvGatewayClient(
                 }
             } catch (e: StatusException) {
                 Log.e(TAG, "localeUpdate: error: $e")
+                resetChannel()
             }
         }
     }
 
     override fun variantSwitch(nodeId: String, variantSpec: String) {
+        currentVariants[nodeId] = variantSpec
         if (!checkStub()) {
             Log.e(TAG, "variantSwitch: invalid stub")
             return
@@ -222,6 +239,7 @@ class HarrySdvGatewayClient(
                 }
             } catch (e: StatusException) {
                 Log.e(TAG, "variantSwitch: error: $e")
+                resetChannel()
             }
         }
     }
@@ -247,12 +265,21 @@ class HarrySdvGatewayClient(
                 }
             } catch (e: StatusException) {
                 Log.e(TAG, "changeContainerConfigurations: error: $e")
+                resetChannel()
             }
         }
     }
 
     private fun checkStub(): Boolean {
         return (stub != null)
+    }
+
+    private fun resetChannel() {
+        Log.w(TAG, "Resetting channel and stub for reconnection")
+        val oldChannel = channel
+        channel = null
+        stub = null
+        coroutineScope.launch(Dispatchers.IO) { oldChannel?.shutdownNow() }
     }
 
     private fun createStub() {
@@ -262,43 +289,58 @@ class HarrySdvGatewayClient(
                 sdvGatewayClient = SdvGatewayClient()
                 sdvGatewayClient?.initComms(context.packageName, SDV_SERVICE_BUNDLE_NAME)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "SdvGatewayClient initComms exception: $e.  Cause: ${e.cause}")
+        } catch (e: Throwable) {
+            Log.e(TAG, "SdvGatewayClient initComms error: $e.  Cause: ${e.cause}")
             return
         }
 
         // The DriverUIService may not be ready yet.  Try reconnecting a few times.
         coroutineScope.launch(Dispatchers.IO) {
-            while (channel == null) {
-                try {
-                    channel =
-                        sdvGatewayClient!!.connectToRpcServerByName(
-                            SDV_VM_NAME,
-                            SDV_SERVICE_PACKAGE_NAME,
-                            SDV_SERVICE_BUNDLE_NAME,
-                            SDV_SERVICE_UNIT_NAME,
+            while (true) {
+                if (channel == null) {
+                    try {
+                        channel =
+                            sdvGatewayClient!!.connectToRpcServerByName(
+                                SDV_VM_NAME,
+                                SDV_SERVICE_PACKAGE_NAME,
+                                SDV_SERVICE_BUNDLE_NAME,
+                                SDV_SERVICE_UNIT_NAME,
+                            )
+                        stub = DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub(channel!!)
+                        Log.i(TAG, "SdvGatewayClient connected successfully")
+                        designTokenUpdate(currentTheme, currentMode)
+                        currentVariants.forEach { (nodeId, variantSpec) ->
+                            variantSwitch(nodeId, variantSpec)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(
+                            TAG,
+                            "Exception while connecting to server: $e. Cause: ${e.cause}. Retrying after $SERVICE_CONNECT_RETRY_DELAY_MS milliseconds.",
                         )
-                } catch (e: Exception) {
-                    Log.e(
-                        TAG,
-                        "Exception while connecting to server: $e. Cause: ${e.cause}. Retrying after $SERVICE_CONNECT_RETRY_DELAY_MS milliseconds.",
-                    )
-                    delay(SERVICE_CONNECT_RETRY_DELAY_MS)
+                    }
+                } else {
+                    val state = channel!!.getState(true)
+                    if (
+                        state == ConnectivityState.TRANSIENT_FAILURE ||
+                            state == ConnectivityState.SHUTDOWN
+                    ) {
+                        Log.w(TAG, "Channel state is $state, resetting channel for reconnection")
+                        channel?.shutdownNow()
+                        channel = null
+                        stub = null
+                    }
                 }
+                delay(SERVICE_CONNECT_RETRY_DELAY_MS)
             }
+        }
 
-            stub = DriverUIServiceGrpcKt.DriverUIServiceCoroutineStub(channel!!)
-
-            Log.i(TAG, "SdvGatewayClient initialized successfully")
-
-            // Shutdown the channel after the coroutineScope is cancelled
-            coroutineScope.launch {
-                try {
-                    awaitCancellation()
-                } finally {
-                    Log.i(TAG, "Shutting down SdvGatewayClient channel")
-                    channel!!.shutdown()
-                }
+        // Shutdown the channel after the coroutineScope is cancelled
+        coroutineScope.launch {
+            try {
+                awaitCancellation()
+            } finally {
+                Log.i(TAG, "Shutting down SdvGatewayClient channel")
+                channel?.shutdown()
             }
         }
     }
@@ -319,7 +361,7 @@ class HarrySdvGatewayClient(
         const val SDV_VM_NAME = ""
         const val SDV_SERVICE_PACKAGE_NAME = "com.sdv.google.display_safety"
         const val SDV_SERVICE_BUNDLE_NAME = "HarSdvServiceBundle"
-        const val SDV_SERVICE_UNIT_NAME = "com-sdv-google-display-safety-driver-ui-service"
+        const val SDV_SERVICE_UNIT_NAME = "driver-ui-service"
 
         // initComms cannot be called multiple times from the same process.
         private var sdvGatewayClient: SdvGatewayClient? = null
